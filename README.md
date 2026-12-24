@@ -8,9 +8,9 @@ You are the last human survivor escaping Earth seconds before core detonation ab
 
 ## 1. Download the Android APK
 
-Pushing to `main` (or manually running **Build Android Debug APK**) builds an APK artifact in GitHub Actions. To publish an APK on a GitHub Release, push a version tag such as `v1.0.1`; after the build succeeds, the workflow creates the release and attaches `app-debug.apk`.
+Pushing to `main` (or manually running **Build Android Debug APK**) builds an APK artifact in GitHub Actions. Push a version tag such as `v1.0.1` to create a GitHub Release after the build succeeds; the release includes `app-debug.apk`.
 
-To download a build artifact, open the repository's **Actions** tab, select the successful workflow run, and download **`last-ark-cat-cosmos-debug`**. Unzip it and install `app-debug.apk` on an Android device (API 24+), allowing installation from unknown apps when prompted.
+To download an artifact, open the repository's **Actions** tab, select the successful workflow run, and download **`last-ark-cat-cosmos-debug`**. Unzip it and install `app-debug.apk` on an Android device (Android 7/API 24 through Android 17/API 37), allowing installation from unknown apps when prompted.
 
 ---
 
@@ -30,11 +30,9 @@ npm run lint
 npm run build
 ```
 
-To generate and build the Capacitor Android project locally (requires Android SDK 36 & Java 21):
+To sync and build with Capacitor Android locally (requires Android SDK 36 & Java 21):
 
 ```bash
-mv android android-template
-npx cap add android
 npm run cap:sync
 npm run android:build
 ```
@@ -106,8 +104,8 @@ base64 -w 0 release.keystore
 
 ## 7. Troubleshooting
 
-- **Gradle version mismatch**: Ensure Java 17 (Temurin) is active (`java -version`). Clear `~/.gradle/caches` if stale plugins fail.
-- **Android SDK not found**: Set `ANDROID_HOME` or install `platforms;android-34` and `build-tools;34.0.0`.
+- **Gradle version mismatch**: Ensure Java 21 (Temurin) is active (`java -version`). Clear `~/.gradle/caches` if stale plugins fail.
+- **Android SDK not found**: Set `ANDROID_HOME` or install `platforms;android-36` and `build-tools;36.0.0`.
 - **`npx cap sync android` fails**: Make sure `npm run build` created `dist/` first, and `capacitor.config.ts` points `webDir` to `dist`.
 - **"App not installed" on device**: Uninstall older builds signed with a different debug key before installing the new APK.
 
@@ -115,5 +113,4 @@ base64 -w 0 release.keystore
 
 ## 8. Known Limitations
 
-- The checked-in `android/` directory contains only base configuration templates. The APK workflow regenerates it from Capacitor configuration before building; locally, generate a complete project with `npx cap add android` before syncing or building.
 - The root workspace hosts the Vite app directly so it launches cleanly in browser previews without changing working directory.
