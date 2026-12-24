@@ -1,0 +1,71 @@
+{
+  "earthMemories": [
+    {
+      "id": "mem-1",
+      "title": "Rooftop Rain, Old Tokyo",
+      "text": "The summer before launch, you found Mochi curled inside a cardboard crate beneath a flickering laundromat awning. You shared a tin of warm tuna while cicadas hummed over wet neon asphalt."
+    },
+    {
+      "id": "mem-2",
+      "title": "Final Core Alert",
+      "text": "Sixty-two seconds to detonation. The orbital pad shook like a drumhead. You didn't stop for coats, photos, or hard drives — only the canvas carrier and the brass bell from Mochi's collar."
+    },
+    {
+      "id": "mem-3",
+      "title": "Blue Horizon",
+      "text": "Through the Bridge viewport, Earth shrunk from a cracked marble into a silent pale ember. Mochi pawed at the cold glass once, then fell asleep across your boots."
+    },
+    {
+      "id": "mem-4",
+      "title": "Grandfather's Greenhouse",
+      "text": "Soil smelled like iron and mint after watering. Whenever the Hydroponics lamps flickered awake, you tried to recall how real wind felt against basil leaves."
+    },
+    {
+      "id": "mem-5",
+      "title": "Cassette Deck 4",
+      "text": "Half the archive music corrupted during solar transit, leaving only static-laced harbor foghorns and one slow piano chord that loops cleanly at midnight."
+    },
+    {
+      "id": "mem-6",
+      "title": "Seed Vault Manifest",
+      "text": "Forty-eight heirloom packets remained sealed behind the bulkhead: dwarf tomato, blue chamomile, kelp fern, and wild clover. Enough to remember what green meant."
+    }
+  ],
+  "shipLogs": [
+    {
+      "id": "log-1",
+      "title": "Ark-7 Boot Log",
+      "text": "Modular keel integrity nominal. Starter modules online: Bridge, AI Core, Medbay. Four structural expansion bays awaiting fabrication."
+    },
+    {
+      "id": "log-2",
+      "title": "AETHER Calibration Note",
+      "text": "External Earth relay unreachable. Switching permanently to onboard deterministic heuristics and local sector archive. Companion feline bio-tag verified."
+    },
+    {
+      "id": "log-3",
+      "title": "Sector Boundary Beacon",
+      "text": "Long-range drift detected beyond Sector 1. Upgrade hull plating and fuel efficiency before charting deeper orbital anomalies."
+    }
+  ],
+  "aetherLines": {
+    "greeting": [
+      "AETHER online. Life support is holding, and Mochi's whiskers report nominal morale.",
+      "Telemetry synced locally. No Earth relay required — just you, me, and the ship.",
+      "All local archives mounted. Ready for planetary briefings or diagnostics."
+    ],
+    "fallback": [
+      "My offline parser tracks topics like planet, plant, alien, ship, fuel, oxygen, cat, repair, and help. Try a quick prompt below.",
+      "Signal parsed, no exact directive matched. Ask about your planet, ship diagnostics, fuel, oxygen, plants, aliens, or Mochi.",
+      "Unrecognized query in local matrix. Try \"scan planet\", \"ship diagnostics\", or \"help\"."
+    ],
+    "catLines": [
+      "Bio-tag confirms {cat} is {state} with {happy}% happiness. Purring lowers crew stress by measurable margins.",
+      "{cat} prefers warm bunks in Medbay and quietly inspects the Bridge radar whenever you plot a jump.",
+      "Recommendation: pet {cat} inside the ship or dispense a treat from the Workshop to boost morale."
+    ],
+    "helpLines": [
+      "Core loop: Scan a planet in Bridge -> Warp -> Land on surface -> Harvest ore/crystal/shards and scan aliens -> Expand Ark-7 in Workshop -> Grow oxygen-boosting flora in Hydroponics -> Reach Sector 3."
+    ]
+  }
+}

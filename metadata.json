@@ -1,0 +1,6 @@
+{
+  "name": "Last Ark: Cat & Cosmos",
+  "description": "Pilot the modular starship Ark-7 with your companion cat Mochi, explore seeded alien worlds, expand your ship, and consult the offline AI AETHER to find a new homeworld.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

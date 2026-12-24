@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react';
+import { LastArkEngine } from './game/engine';
+import { GameSnapshot } from './game/types';
+import { AetherDrawer } from './game/ui/AetherDrawer';
+import { EventsQuestsModal } from './game/ui/EventsQuestsModal';
+import { GameHUD } from './game/ui/GameHUD';
+import { Overlays } from './game/ui/Overlays';
+import { TitleScreen } from './game/ui/TitleScreen';
+import { TouchControls } from './game/ui/TouchControls';
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<LastArkEngine | null>(null);
+  const [snap, setSnap] = useState<GameSnapshot | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const engine = new LastArkEngine(
+      canvas,
+      (nextSnap) => setSnap(nextSnap),
+      () => setDrawerOpen((prev) => !prev)
+    );
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const engine = engineRef.current;
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#08101f]">
+      {/* Isolated 60fps Canvas */}
+      <canvas ref={canvasRef} className="block h-full w-full" />
+
+      {snap?.mode === 'TITLE' && engine && (
+        <TitleScreen
+          saveExists={snap.saveExists}
+          onStartNew={() => engine.startNewGame()}
+          onContinue={() => void engine.continueGame()}
+        />
+      )}
+
+      {snap && snap.mode !== 'TITLE' && engine && (
+        <>
+          <GameHUD
+            snap={snap}
+            onOpenModal={(m) => engine.setModal(m)}
+            onToggleMute={() => engine.toggleMute()}
+            onToggleFps={() => engine.toggleFps()}
+            onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
+          />
+
+          <TouchControls
+            mode={snap.mode}
+            prompt={snap.interactPrompt}
+            onMove={(x, y) => engine.setJoystick(x, y)}
+            onInteractDown={() => engine.setInteractHeld(true)}
+            onInteractUp={() => engine.setInteractHeld(false)}
+            onDeployBeacon={() => engine.deployBeacon()}
+          />
+
+          <AetherDrawer
+            open={drawerOpen}
+            messages={snap.chatMessages}
+            onClose={() => setDrawerOpen(false)}
+            onQuickAction={(qa) => engine.triggerQuickAction(qa)}
+            onSendMessage={(msg) => void engine.sendChatMessage(msg)}
+          />
+
+          {snap.activeModal === 'EVENTS_QUESTS' && (
+            <EventsQuestsModal
+              snap={snap}
+              onClose={() => engine.setModal(null)}
+              onResolveChoice={(choiceId) =>
+                engine.resolveActiveEventChoice(choiceId)
+              }
+              onClaimQuest={(questId) => engine.claimQuestReward(questId)}
+              onScanAnomaly={() => engine.triggerTestAnomaly()}
+            />
+          )}
+
+          <Overlays
+            snap={snap}
+            onClose={() => engine.setModal(null)}
+            onScanPlanet={(id) => engine.scanPlanet(id)}
+            onWarpPlanet={(id) => engine.warpToPlanet(id)}
+            onLandPlanet={() => engine.landOnCurrentPlanet()}
+            onReturnShip={() => engine.returnToShip()}
+            onCraft={(id) => engine.craftRecipe(id)}
+            onToggleRoomPower={(id) => engine.toggleRoomPower(id)}
+            onAdjustPower={(d) => engine.adjustPowerAllocation(d)}
+            onPlantSeed={(id) => engine.plantSeed(id)}
+            onWaterPlot={(id) => engine.waterPlot(id)}
+            onHarvestPlot={(id) => engine.harvestPlot(id)}
+            onRestMedbay={() => engine.restInMedbay()}
+            onSaveNow={() => engine.saveNow()}
+            onRenameCat={(name) => engine.renameCat(name)}
+            onTogglePurr={() => engine.toggleCatPurr()}
+            onCompleteRepairMiniGame={() => engine.completeEngineRepairMiniGame()}
+            onResetGame={() => void engine.resetSave()}
+            onOpenModal={(m) => engine.setModal(m)}
+          />
+        </>
+      )}
+    </div>
+  );
+}
