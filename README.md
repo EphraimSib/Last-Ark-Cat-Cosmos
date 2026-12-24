@@ -33,7 +33,7 @@ npm run lint
 npm run build
 ```
 
-To sync and build with Capacitor Android locally (requires Android SDK 36 & Java 17):
+To sync and build with Capacitor Android locally (requires Android SDK 36 & Java 21):
 
 ```bash
 npm run cap:sync
@@ -107,7 +107,7 @@ base64 -w 0 release.keystore
 
 ## 7. Troubleshooting
 
-- **Gradle version mismatch**: Ensure Java 17 (Temurin) is active (`java -version`). Clear `~/.gradle/caches` if stale plugins fail.
+- **Gradle version mismatch**: Ensure Java 21 (Temurin) is active (`java -version`). Clear `~/.gradle/caches` if stale plugins fail.
 - **Android SDK not found**: Set `ANDROID_HOME` or install `platforms;android-36` and `build-tools;36.0.0`.
 - **`npx cap sync android` fails**: Make sure `npm run build` created `dist/` first, and `capacitor.config.ts` points `webDir` to `dist`.
 - **"App not installed" on device**: Uninstall older builds signed with a different debug key before installing the new APK.
