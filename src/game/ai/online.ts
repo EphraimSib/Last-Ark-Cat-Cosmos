@@ -45,8 +45,8 @@ export async function askOnline(system: string, prompt: string): Promise<string 
   return data.choices?.[0]?.message?.content?.trim() || null;
 }
 
-export function speak(text: string): void {
-  if (!loadAi().voice) return;
+export function speak(text: string, force = false): void {
+  if (!force && !loadAi().voice) return;
   const native = (window as unknown as { NativeVoice?: { speak(t: string): void } }).NativeVoice;
   if (native) native.speak(text);
   else if ('speechSynthesis' in window) {

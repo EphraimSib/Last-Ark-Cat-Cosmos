@@ -28,7 +28,7 @@ export function generateGalaxy(galaxySeed: number): PlanetParameters[] {
   const galaxy = Math.floor((galaxySeed - 74209) / 1000);
 
   for (const sector of sectors) {
-    const count = 8;
+    const count = 12;
     for (let i = 0; i < count; i++) {
       const id = `${galaxy ? `g${galaxy + 1}-` : ''}s${sector}-p${i + 1}`;
       const seed = hashString(`${galaxySeed}-${id}`);

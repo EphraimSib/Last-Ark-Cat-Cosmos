@@ -10,7 +10,7 @@ export function TitleScreen({
   onContinue,
 }: TitleScreenProps) {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#08101f]">
+    <div className="ui-title fixed inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#08101f]">
       {/* Attached retro pixel cockpit backdrop */}
       <img
         src="/assets/aistudio/da6f353375b579e44a009b1b3845aa1b_606a5e51.gif"

@@ -72,7 +72,7 @@ export function TouchControls({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 flex items-end justify-between px-4 pb-4 safe-bottom safe-left safe-right">
+    <div className="ui-touch pointer-events-none fixed inset-x-0 bottom-0 z-10 flex items-end justify-between px-4 pb-4 safe-bottom safe-left safe-right">
       {/* Virtual Left Joystick (translucent, 320px safe) */}
       <div
         ref={padRef}

@@ -1,4 +1,4 @@
-import { AiSettings, loadAi, saveAi } from '../ai/online';
+import { AiSettings, loadAi, saveAi, speak } from '../ai/online';
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
 import { AetherQuickAction } from '../ai/aether';
@@ -54,7 +54,7 @@ export function AetherDrawer({
   };
 
   return (
-    <div className="fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-[#3b5d99] bg-[#0a1428] shadow-2xl safe-top safe-bottom">
+    <div className="ui-drawer fixed inset-y-0 right-0 z-30 flex w-full max-w-sm flex-col border-l border-[#3b5d99] bg-[#0a1428] shadow-2xl safe-top safe-bottom">
       <div className="flex items-center justify-between border-b border-[#254173] px-4 py-3">
         <div>
           <h2 className="font-display text-base font-bold text-[#eef4fc]">
@@ -107,7 +107,7 @@ export function AetherDrawer({
       </div>
 
       {/* Messages */}
-      <div className="game-scroll flex-1 space-y-2.5 p-3">
+      <div className="game-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
         {messages.map((m) => (
           <div
             key={m.id}
@@ -121,6 +121,11 @@ export function AetherDrawer({
               {m.sender === 'aether' ? 'AETHER' : 'Survivor'}
             </div>
             {m.text}
+            {m.sender === 'aether' && (
+              <button onClick={() => speak(m.text, true)} className="mt-1 block text-[11px] text-[#34d399]" aria-label="Play reply">
+                ▶ Play voice
+              </button>
+            )}
           </div>
         ))}
         <div ref={endRef} />

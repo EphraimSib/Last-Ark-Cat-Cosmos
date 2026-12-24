@@ -66,6 +66,14 @@ export default function App() {
               FIRE
             </button>
           )}
+          {(snap.mode === 'SHIP' || snap.mode === 'PLANET') && !snap.activeModal && (
+            <button
+              className="absolute bottom-28 right-24 z-20 h-12 w-12 touch-none select-none rounded-full border-2 border-sky-300 bg-sky-700/80 text-[10px] font-bold text-white"
+              onPointerDown={() => engine.jump()}
+            >
+              JUMP
+            </button>
+          )}
 
           <TouchControls
             mode={snap.mode}

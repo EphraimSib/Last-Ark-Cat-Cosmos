@@ -19,7 +19,7 @@ export function EventsQuestsModal({
   const { activeEvent, quests, eventHistory } = snap.eventState;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060c18]/80 p-3 safe-top safe-bottom">
+    <div className="ui-modal fixed inset-0 z-30 flex items-center justify-center bg-[#060c18]/80 p-3 safe-top safe-bottom">
       <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-[#3b5d99] bg-[#0b172e] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#254173] px-4 py-3">
           <div>

@@ -51,7 +51,7 @@ export function GameHUD({
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between">
       {/* Top compact perimeter bar */}
-      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#254173]/80 bg-[#08101f]/92 px-3 py-2 safe-top safe-left safe-right">
+      <div className="hud-top pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#254173]/80 bg-[#08101f]/92 px-3 py-2 safe-top safe-left safe-right">
         {/* Vitals strip */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] sm:text-xs tabular-nums">
           {snap.mode === 'SPACE' ? (
@@ -200,6 +200,9 @@ export function GameHUD({
             )}
           </button>
 
+          <button onClick={onToggleDrawer} className="cursor-pointer rounded border border-[#34d399]/70 px-3 py-1.5 font-mono text-xs font-semibold text-[#34d399]" aria-label="Open AETHER Ship AI Drawer">
+            AETHER
+          </button>
           <button
             onClick={onToggleFps}
             title="Toggle FPS Counter"
@@ -216,15 +219,6 @@ export function GameHUD({
           {snap.toast}
         </div>
       )}
-
-      {/* Right-edge AETHER quick-ping pull tab */}
-      <button
-        onClick={onToggleDrawer}
-        className="pointer-events-auto fixed right-0 top-1/2 -translate-y-1/2 cursor-pointer rounded-l-md border border-r-0 border-[#34d399]/70 bg-[#0b182e]/95 px-2 py-3.5 font-mono text-[10px] font-semibold tracking-widest text-[#34d399] transition-colors hover:bg-[#142a4d] [writing-mode:vertical-rl]"
-        aria-label="Open AETHER Ship AI Drawer"
-      >
-        AETHER
-      </button>
 
       {/* Bottom resource strip (subtle, unobstructed) */}
       <div className="flex items-end justify-center pb-2 safe-bottom">

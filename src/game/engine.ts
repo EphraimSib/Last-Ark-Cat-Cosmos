@@ -1897,21 +1897,21 @@ export class LastArkEngine {
         this.sound.playAirlockHiss();
       }
     } else {
-      // Allow crossing narrow gap into adjacent unlocked room
-      const neighbor = unlocked.find(
-        (r) => r.row === currentRoom.row && Math.abs(r.col - currentRoom.col) === 1
-      );
-      if (neighbor) {
-        const rect = getRoomRect(neighbor);
-        const curRect = getRoomRect(currentRoom);
-        const minX = Math.min(curRect.x, rect.x) + 18;
-        const maxX = Math.max(curRect.x + curRect.w, rect.x + rect.w) - 18;
-        if (nextX >= minX && nextX <= maxX) {
+      // Cross the doorway into whichever side has an unlocked neighbour
+      const curRect = getRoomRect(currentRoom);
+      for (const n of unlocked) {
+        if (n.row !== currentRoom.row || Math.abs(n.col - currentRoom.col) !== 1) continue;
+        const rect = getRoomRect(n);
+        if (
+          nextX >= Math.min(curRect.x, rect.x) + 18 &&
+          nextX <= Math.max(curRect.x + curRect.w, rect.x + rect.w) - 18
+        ) {
           this.playerX = nextX;
           if (Math.abs(nextX - rect.centerX) < Math.abs(nextX - curRect.centerX)) {
-            this.currentRoomId = neighbor.id;
+            this.currentRoomId = n.id;
             this.sound.playAirlockHiss();
           }
+          break;
         }
       }
     }
@@ -2310,9 +2310,20 @@ export class LastArkEngine {
     fireLaser(this.host);
   }
 
+  private jumpAt = 0;
+
+  public jump(): void {
+    if (performance.now() - this.jumpAt > 500) this.jumpAt = performance.now();
+  }
+
   private render(): void {
+    const p = (performance.now() - this.jumpAt) / 500;
+    const lift = p < 1 && (this.mode === 'SHIP' || this.mode === 'PLANET') ? Math.sin(p * Math.PI) * 38 : 0;
+    const groundY = this.playerY;
+    this.playerY -= lift;
     this.renderScene();
     drawExpansion(this.host);
+    this.playerY = groundY;
   }
 
   private renderScene(): void {

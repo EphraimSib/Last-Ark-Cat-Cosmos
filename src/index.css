@@ -93,3 +93,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* v1.0.3: compact UI for short landscape screens */
+@media (max-height: 600px) {
+  .hud-top { zoom: 0.68; }
+  .ui-modal > * { zoom: 0.68; }
+  .ui-drawer { zoom: 0.75; }
+  .ui-title > div { zoom: 0.72; }
+  .ui-touch button { zoom: 0.78; }
+}
