@@ -25,13 +25,15 @@ export function generateGalaxy(galaxySeed: number): PlanetParameters[] {
   const planets: PlanetParameters[] = [];
   const sectors: (1 | 2 | 3)[] = [1, 2, 3];
 
+  const galaxy = Math.floor((galaxySeed - 74209) / 1000);
+
   for (const sector of sectors) {
-    const count = sector === 1 ? 5 : sector === 2 ? 5 : 5;
+    const count = 8;
     for (let i = 0; i < count; i++) {
-      const id = `s${sector}-p${i + 1}`;
+      const id = `${galaxy ? `g${galaxy + 1}-` : ''}s${sector}-p${i + 1}`;
       const seed = hashString(`${galaxySeed}-${id}`);
       const rand = mulberry32(seed);
-      const biome = i === 0 && sector === 1 ? 'Fungal' : BIOMES[(i + sector) % BIOMES.length];
+      const biome = i === 0 && sector === 1 && !galaxy ? 'Fungal' : BIOMES[(i + sector + galaxy) % BIOMES.length];
       const palette = BIOME_PALETTES[biome];
       const speciesList = getSpeciesForBiome(biome);
       const chosenSpecies = pick(speciesList, rand);
@@ -69,7 +71,7 @@ export function generateGalaxy(galaxySeed: number): PlanetParameters[] {
 
       // Spread neatly across star map sector band
       const bandMin = (sector - 1) * 32 + 8;
-      const mapX = bandMin + (i % 3) * 8.5 + rand() * 4;
+      const mapX = bandMin + (i % 4) * 6.4 + rand() * 4;
       const mapY = 18 + ((i * 19 + sector * 11) % 60) + (rand() * 8 - 4);
 
       planets.push({
@@ -103,7 +105,7 @@ export function generatePlanetSurface(
   existingBeacons: { id: string; x: number; tier: 1 | 2 }[] = []
 ): PlanetSurfaceState {
   const rand = mulberry32(planet.seed);
-  const width = 2600;
+  const width = 7800;
   const groundY = 470;
   const shipX = 280;
   const palette = BIOME_PALETTES[planet.biome];
@@ -124,7 +126,7 @@ export function generatePlanetSurface(
 
   // Resource nodes (ore, crystal, energy shard)
   const nodes: ResourceNode[] = [];
-  const nodeCount = 11;
+  const nodeCount = 40;
   for (let i = 0; i < nodeCount; i++) {
     const x = 510 + i * 175 + (rand() * 65 - 32);
     if (x > width - 120) continue;
@@ -150,7 +152,7 @@ export function generatePlanetSurface(
 
   // Flora nodes
   const flora: FloraNode[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 30; i++) {
     const x = 440 + i * 245 + (rand() * 90 - 45);
     if (x > width - 120) continue;
     flora.push({
@@ -166,7 +168,7 @@ export function generatePlanetSurface(
   // Aliens with state machine AI
   const speciesPool = getSpeciesForBiome(planet.biome);
   const aliens: AlienEntity[] = [];
-  const alienCount = 5;
+  const alienCount = 18;
   for (let i = 0; i < alienCount; i++) {
     const sp = i === 0 ? speciesPool[0] : speciesPool[Math.floor(rand() * speciesPool.length)];
     const x = 680 + i * 380 + (rand() * 120 - 60);

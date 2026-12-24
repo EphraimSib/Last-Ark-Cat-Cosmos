@@ -58,6 +58,15 @@ export default function App() {
             }}
           />
 
+          {(snap.mode === 'SHIP' || snap.mode === 'PLANET') && !snap.activeModal && (
+            <button
+              className="absolute bottom-28 right-5 z-20 h-16 w-16 touch-none select-none rounded-full border-2 border-rose-300 bg-rose-600/80 text-sm font-bold text-white"
+              onPointerDown={() => engine.fireLaser()}
+            >
+              FIRE
+            </button>
+          )}
+
           <TouchControls
             mode={snap.mode}
             prompt={snap.interactPrompt}

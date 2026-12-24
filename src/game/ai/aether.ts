@@ -1,3 +1,4 @@
+import { askOnline } from './online';
 import loreData from '../../data/lore.json';
 import {
   CatState,
@@ -113,10 +114,11 @@ class AetherEngine {
     const clean = input.trim();
     const q = clean.toLowerCase();
 
-    if (!this.provider.isOffline && clean.length > 0) {
+    if (clean.length > 0) {
       try {
         const sys = `You are AETHER, concise onboard AI of starship Ark-7. Current planet: ${this.generatePlanetBriefing(ctx.planet)}. Hull ${ctx.hull}/${ctx.maxHull}, O2 ${ctx.oxygen}/${ctx.maxOxygen}, Fuel ${ctx.fuel}/${ctx.maxFuel}, Cat ${ctx.cat.name} (${ctx.cat.state}, ${ctx.cat.happiness}%).`;
-        return await this.provider.generate({ prompt: clean, systemContext: sys });
+        const online = await askOnline(sys, clean);
+        if (online) return online;
       } catch {
         // Fallback seamlessly to offline deterministic engine
       }

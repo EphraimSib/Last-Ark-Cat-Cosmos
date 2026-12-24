@@ -1,3 +1,4 @@
+import { AiSettings, loadAi, saveAi } from '../ai/online';
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X } from 'lucide-react';
 import { AetherQuickAction } from '../ai/aether';
@@ -35,6 +36,14 @@ export function AetherDrawer({
     }
   }, [messages, open]);
 
+  const [ai, setAi] = React.useState(loadAi);
+  const [setup, setSetup] = React.useState(false);
+  const update = (patch: Partial<AiSettings>) => {
+    const next = { ...ai, ...patch };
+    setAi(next);
+    saveAi(next);
+  };
+
   if (!open) return null;
 
   const submit = (e: React.FormEvent) => {
@@ -52,7 +61,7 @@ export function AetherDrawer({
             AETHER Ship AI
           </h2>
           <p className="font-mono text-[10px] text-[#34d399]">
-            Offline deterministic engine · Ready
+            {ai.key ? 'Online AI when connected' : 'Offline mode'}
           </p>
         </div>
         <button
@@ -63,6 +72,26 @@ export function AetherDrawer({
           <X className="h-4 w-4" />
         </button>
       </div>
+
+      <div className="flex gap-3 px-4 py-2 text-xs text-[#c9d7ee]">
+        <button onClick={() => setSetup(!setup)}>AI settings</button>
+        <button onClick={() => update({ voice: !ai.voice })}>Voice: {ai.voice ? 'on' : 'off'}</button>
+      </div>
+      {setup && (
+        <div className="flex flex-col gap-1.5 px-4 pb-2">
+          {(['key', 'model', 'endpoint'] as const).map((name) => (
+            <input
+              key={name}
+              type={name === 'key' ? 'password' : 'text'}
+              value={ai[name]}
+              placeholder={name === 'key' ? 'Paste your API key' : name}
+              aria-label={name}
+              onChange={(ev) => update({ [name]: ev.target.value.trim() })}
+              className="rounded border border-[#2f518f] bg-[#07101f] px-2 py-1 text-xs text-[#eef4fc]"
+            />
+          ))}
+        </div>
+      )}
 
       {/* Required 5 quick-action buttons */}
       <div className="flex flex-wrap gap-1.5 border-b border-[#254173] px-3 py-2.5">

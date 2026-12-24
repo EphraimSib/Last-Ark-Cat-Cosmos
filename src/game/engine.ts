@@ -56,6 +56,8 @@ import {
   SpaceWorldState,
   Upgrades,
 } from './types';
+import { speak } from './ai/online';
+import { drawExpansion, ExpansionHost, fireLaser, updateExpansion } from './expansion';
 
 export class LastArkEngine {
   private canvas: HTMLCanvasElement;
@@ -1122,6 +1124,7 @@ export class LastArkEngine {
     this.emitSnapshot();
     const reply = await aether.respondToText(clean, this.buildAetherCtx());
     this.pushChat('aether', reply);
+    speak(reply);
     this.sound.playScanChirp();
     this.emitSnapshot();
   }
@@ -1383,6 +1386,8 @@ export class LastArkEngine {
       this.fireTwinLasers();
     } else if (k === 'q' && this.mode === 'SPACE') {
       this.firePlasmaCannon();
+    } else if (k === 'g') {
+      this.fireLaser();
     } else if (k === 'f') {
       if (this.mode === 'SHIP') this.launchSpaceFlight();
       else if (this.mode === 'SPACE') this.returnToShip();
@@ -1531,6 +1536,7 @@ export class LastArkEngine {
     } else if (this.mode === 'PLANET') {
       this.updatePlanet(dt);
     }
+    updateExpansion(this.host, dt);
 
     this.updateParticles(dt);
   }
@@ -2295,7 +2301,21 @@ export class LastArkEngine {
     }
   }
 
+  private get host(): ExpansionHost {
+    return this as unknown as ExpansionHost;
+  }
+
+  public fireLaser(): void {
+    this.sound.unlock();
+    fireLaser(this.host);
+  }
+
   private render(): void {
+    this.renderScene();
+    drawExpansion(this.host);
+  }
+
+  private renderScene(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const shakeX =
