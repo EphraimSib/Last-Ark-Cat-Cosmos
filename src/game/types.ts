@@ -1,4 +1,4 @@
-export type GameMode = 'TITLE' | 'SHIP' | 'PLANET';
+export type GameMode = 'TITLE' | 'SHIP' | 'SPACE' | 'PLANET';
 
 export type ActiveModal =
   | null
@@ -351,6 +351,127 @@ export interface InteractPrompt {
   progress?: number;
 }
 
+export interface SpaceAsteroid {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  angle: number;
+  spin: number;
+  hp: number;
+  maxHp: number;
+  kind: 'ore' | 'crystal' | 'shard' | 'rock';
+  vertices: number[];
+  hitFlash: number;
+}
+
+export interface SpaceRaider {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  homeX: number;
+  homeY: number;
+  angle: number;
+  hp: number;
+  maxHp: number;
+  fireCooldown: number;
+  windup: number;
+  hitFlash: number;
+  state: 'patrol' | 'chase' | 'windup';
+}
+
+export interface SpaceProjectile {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+  fromPlayer: boolean;
+  kind: 'laser' | 'plasma' | 'enemy';
+  damage: number;
+  life: number;
+  maxLife: number;
+}
+
+export interface SpacePickup {
+  id: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: 'ore' | 'crystal' | 'shard' | 'fuel';
+  amount: number;
+  life: number;
+  bobPhase: number;
+}
+
+export interface SpacePlanetBody {
+  planetId: string;
+  name: string;
+  biome: BiomeType;
+  x: number;
+  y: number;
+  radius: number;
+  hasRings: boolean;
+  ringTilt: number;
+  colorCore: string;
+  colorRim: string;
+  colorBand: string;
+}
+
+export interface SpaceAnomalyBuoy {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  pulsePhase: number;
+  active: boolean;
+}
+
+export interface SpaceNebulaCloud {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  alpha: number;
+}
+
+export interface SpaceWorldState {
+  sector: 1 | 2 | 3;
+  worldRadius: number;
+  shipX: number;
+  shipY: number;
+  shipVx: number;
+  shipVy: number;
+  shipAngle: number;
+  shield: number;
+  maxShield: number;
+  shieldRegenDelay: number;
+  weaponEnergy: number;
+  maxWeaponEnergy: number;
+  boostEnergy: number;
+  boosting: boolean;
+  fireCooldown: number;
+  plasmaCooldown: number;
+  shipHitFlash: number;
+  asteroids: SpaceAsteroid[];
+  raiders: SpaceRaider[];
+  projectiles: SpaceProjectile[];
+  pickups: SpacePickup[];
+  planets: SpacePlanetBody[];
+  buoys: SpaceAnomalyBuoy[];
+  nebulae: SpaceNebulaCloud[];
+  bgStars: { x: number; y: number; r: number; a: number; layer: 0 | 1 | 2; tint: string }[];
+  scoreKills: number;
+  asteroidsMined: number;
+  nearestPlanetId: string | null;
+}
+
 export interface GameSnapshot {
   mode: GameMode;
   activeModal: ActiveModal;
@@ -360,6 +481,12 @@ export interface GameSnapshot {
   maxHull: number;
   fuel: number;
   maxFuel: number;
+  shield: number;
+  maxShield: number;
+  weaponEnergy: number;
+  boostEnergy: number;
+  spaceKills: number;
+  spaceMined: number;
   powerUsed: number;
   powerMax: number;
   powerOverdraw: boolean;

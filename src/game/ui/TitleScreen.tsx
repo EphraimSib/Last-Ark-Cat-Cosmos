@@ -96,7 +96,7 @@ export function TitleScreen({
         </div>
 
         <p className="mt-8 font-mono text-[11px] tracking-wider text-[#8fa9d1]">
-          WASD / Joystick Move · E / Tap Interact · M Star Map · J Quests · Enter AETHER
+          WASD / Joystick Move · F Fly Space · Space / Click Laser · Q Plasma · M Map · J Quests
         </p>
       </div>
     </div>

@@ -52,6 +52,10 @@ export default function App() {
             onToggleMute={() => engine.toggleMute()}
             onToggleFps={() => engine.toggleFps()}
             onToggleDrawer={() => setDrawerOpen((prev) => !prev)}
+            onToggleSpace={() => {
+              if (snap.mode === 'SPACE') engine.returnToShip();
+              else engine.launchSpaceFlight();
+            }}
           />
 
           <TouchControls
@@ -61,6 +65,11 @@ export default function App() {
             onInteractDown={() => engine.setInteractHeld(true)}
             onInteractUp={() => engine.setInteractHeld(false)}
             onDeployBeacon={() => engine.deployBeacon()}
+            onFireDown={() => engine.setSpaceFireHeld(true)}
+            onFireUp={() => engine.setSpaceFireHeld(false)}
+            onPlasma={() => engine.firePlasmaCannon()}
+            onBoostDown={() => engine.setSpaceBoostHeld(true)}
+            onBoostUp={() => engine.setSpaceBoostHeld(false)}
           />
 
           <AetherDrawer
@@ -90,6 +99,7 @@ export default function App() {
             onWarpPlanet={(id) => engine.warpToPlanet(id)}
             onLandPlanet={() => engine.landOnCurrentPlanet()}
             onReturnShip={() => engine.returnToShip()}
+            onLaunchSpace={() => engine.launchSpaceFlight()}
             onCraft={(id) => engine.craftRecipe(id)}
             onToggleRoomPower={(id) => engine.toggleRoomPower(id)}
             onAdjustPower={(d) => engine.adjustPowerAllocation(d)}

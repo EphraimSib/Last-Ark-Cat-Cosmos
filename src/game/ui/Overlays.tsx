@@ -12,6 +12,7 @@ interface OverlaysProps {
   onWarpPlanet: (planetId: string) => void;
   onLandPlanet: () => void;
   onReturnShip: () => void;
+  onLaunchSpace: () => void;
   onCraft: (recipeId: string) => void;
   onToggleRoomPower: (roomId: RoomId) => void;
   onAdjustPower: (delta: number) => void;
@@ -186,6 +187,22 @@ export function Overlays(props: OverlaysProps) {
                 </button>
               )}
               {isCurrent && snap.mode === 'SHIP' && (
+                <>
+                  <button
+                    onClick={props.onLaunchSpace}
+                    className="cursor-pointer rounded bg-[#60a5fa] px-4 py-2 text-xs font-bold text-[#08101f] hover:bg-[#3b82f6]"
+                  >
+                    Fly in Space
+                  </button>
+                  <button
+                    onClick={props.onLandPlanet}
+                    className="cursor-pointer rounded bg-[#34d399] px-4 py-2 text-xs font-bold text-[#08101f] hover:bg-[#2cc28b]"
+                  >
+                    Land on Surface
+                  </button>
+                </>
+              )}
+              {isCurrent && snap.mode === 'SPACE' && (
                 <button
                   onClick={props.onLandPlanet}
                   className="cursor-pointer rounded bg-[#34d399] px-4 py-2 text-xs font-bold text-[#08101f] hover:bg-[#2cc28b]"

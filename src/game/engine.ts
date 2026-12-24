@@ -20,6 +20,8 @@ import {
   renderPlanetScene,
   renderShipScene,
 } from './render/renderer';
+import { renderSpaceScene } from './render/spaceRenderer';
+import { createSpaceWorld } from './space/spaceWorld';
 import { clamp, lerp, mulberry32 } from './rng';
 import {
   clearGameData,
@@ -51,6 +53,7 @@ import {
   RoomId,
   RoomInstance,
   SaveDataV1,
+  SpaceWorldState,
   Upgrades,
 } from './types';
 
@@ -143,6 +146,16 @@ export class LastArkEngine {
   private surface: PlanetSurfaceState | null = null;
   private inSafeZone = false;
   private activeScanTarget: AlienEntity | null = null;
+
+  // Space flight & combat state
+  private space: SpaceWorldState | null = null;
+  private mouseScreenX = 0;
+  private mouseScreenY = 0;
+  private mouseActive = false;
+  private pointerFiring = false;
+  private fireButtonHeld = false;
+  private boostButtonHeld = false;
+  private muzzleFlash = 0;
 
   // Visuals & juice
   private camX = 640;
@@ -702,11 +715,130 @@ export class LastArkEngine {
         if (randomRoom) randomRoom.hull = Math.max(20, randomRoom.hull - dmg * 1.4);
       }
       this.maybeTriggerSpaceEvent(false);
+      // Rebuild space sector map when warping to a new sector
+      if (!this.space || this.space.sector !== target.sector) {
+        this.ensureSpaceWorld(target.sector);
+      } else {
+        const destBody = this.space.planets.find((pl) => pl.planetId === target.id);
+        if (destBody) {
+          this.space.shipX = destBody.x - destBody.radius - 130;
+          this.space.shipY = destBody.y;
+          this.space.shipVx = 0;
+          this.space.shipVy = 0;
+          this.camX = this.space.shipX;
+          this.camY = this.space.shipY;
+        }
+      }
       this.saveNow();
       this.checkMilestones();
       this.showToast(`Arrived in orbit around ${target.name} (${target.biome}).`);
       this.emitSnapshot();
     }
+  }
+
+  private getMaxShield(): number {
+    return 60 + (this.upgrades.hullPlating - 1) * 30 + this.upgrades.engineCapacity * 10;
+  }
+
+  private ensureSpaceWorld(sector?: 1 | 2 | 3): SpaceWorldState {
+    const targetSector = sector || this.getCurrentPlanet().sector;
+    if (!this.space || this.space.sector !== targetSector) {
+      const sectorPlanets = this.planets.filter((p) => p.sector === targetSector);
+      this.space = createSpaceWorld(
+        targetSector,
+        sectorPlanets,
+        this.currentPlanetId,
+        this.getMaxShield(),
+        this.galaxySeed
+      );
+    }
+    this.space.maxShield = this.getMaxShield();
+    return this.space;
+  }
+
+  public launchSpaceFlight(): void {
+    this.sound.unlock();
+    if (this.hull <= 0) {
+      this.activeModal = 'GAME_OVER_DOCKED';
+      this.emitSnapshot();
+      return;
+    }
+    const sw = this.ensureSpaceWorld(this.getCurrentPlanet().sector);
+    this.mode = 'SPACE';
+    this.activeModal = null;
+    this.surface = null;
+    this.camX = sw.shipX;
+    this.camY = sw.shipY;
+    this.sound.playWarp();
+    this.showToast(
+      `Ark-7 launched in Sector ${sw.sector}! Fire lasers (Space/Click), Plasma (Q), Boost (Shift).`
+    );
+    this.emitSnapshot();
+  }
+
+  public setSpaceFireHeld(held: boolean): void {
+    this.fireButtonHeld = held;
+    if (held) this.sound.unlock();
+  }
+
+  public setSpaceBoostHeld(held: boolean): void {
+    this.boostButtonHeld = held;
+  }
+
+  public firePlasmaCannon(): void {
+    if (this.mode !== 'SPACE' || !this.space || this.activeModal) return;
+    const sw = this.space;
+    if (sw.plasmaCooldown > 0 || sw.weaponEnergy < 26) {
+      return;
+    }
+    sw.weaponEnergy -= 26;
+    sw.plasmaCooldown = 0.55;
+    const spd = 760;
+    sw.projectiles.push({
+      id: `pl-${Date.now()}-${Math.random()}`,
+      x: sw.shipX + Math.cos(sw.shipAngle) * 28,
+      y: sw.shipY + Math.sin(sw.shipAngle) * 28,
+      vx: Math.cos(sw.shipAngle) * spd + sw.shipVx * 0.25,
+      vy: Math.sin(sw.shipAngle) * spd + sw.shipVy * 0.25,
+      angle: sw.shipAngle,
+      fromPlayer: true,
+      kind: 'plasma',
+      damage: 42 + (this.upgrades.engineCapacity * 6),
+      life: 1.5,
+      maxLife: 1.5,
+    });
+    this.muzzleFlash = 1.25;
+    this.triggerShake(4, 0.1);
+    this.sound.playPlasma();
+  }
+
+  private fireTwinLasers(): void {
+    if (!this.space) return;
+    const sw = this.space;
+    const fireRate = Math.max(0.09, 0.16 - this.upgrades.engineCapacity * 0.015);
+    if (sw.fireCooldown > 0 || sw.weaponEnergy < 3) return;
+    sw.fireCooldown = fireRate;
+    sw.weaponEnergy = Math.max(0, sw.weaponEnergy - 3.2);
+    const spd = 920;
+    const perpX = -Math.sin(sw.shipAngle) * 16;
+    const perpY = Math.cos(sw.shipAngle) * 16;
+    for (const side of [-1, 1]) {
+      sw.projectiles.push({
+        id: `ls-${Date.now()}-${side}-${Math.random()}`,
+        x: sw.shipX + Math.cos(sw.shipAngle) * 18 + perpX * side,
+        y: sw.shipY + Math.sin(sw.shipAngle) * 18 + perpY * side,
+        vx: Math.cos(sw.shipAngle) * spd + sw.shipVx * 0.22,
+        vy: Math.sin(sw.shipAngle) * spd + sw.shipVy * 0.22,
+        angle: sw.shipAngle,
+        fromPlayer: true,
+        kind: 'laser',
+        damage: 14,
+        life: 1.05,
+        maxLife: 1.05,
+      });
+    }
+    this.muzzleFlash = 1;
+    this.sound.playLaser();
   }
 
   public landOnCurrentPlanet(): void {
@@ -1030,6 +1162,32 @@ export class LastArkEngine {
     this.lastInteractPress = now;
     this.sound.unlock();
 
+    if (this.mode === 'SPACE' && this.space) {
+      // Hail nearby anomaly buoy
+      const buoy = this.space.buoys.find(
+        (b) => b.active && Math.hypot(b.x - this.space!.shipX, b.y - this.space!.shipY) < 95
+      );
+      if (buoy) {
+        buoy.active = false;
+        this.maybeTriggerSpaceEvent(true);
+        this.activeModal = 'EVENTS_QUESTS';
+        this.emitSnapshot();
+        return;
+      }
+      // Land on nearby planet
+      const planetBody = this.space.planets.find(
+        (p) => Math.hypot(p.x - this.space!.shipX, p.y - this.space!.shipY) < p.radius + 95
+      );
+      if (planetBody) {
+        this.currentPlanetId = planetBody.planetId;
+        this.landOnCurrentPlanet();
+        return;
+      }
+      // Fallback: fire heavy plasma cannon on E in space
+      this.firePlasmaCannon();
+      return;
+    }
+
     if (this.mode === 'SHIP') {
       // Pet Mochi if close
       if (Math.hypot(this.playerX - this.cat.x, this.playerY - this.cat.y) < 58 && this.cat.petCooldown <= 0) {
@@ -1173,7 +1331,36 @@ export class LastArkEngine {
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
+    this.canvas.addEventListener('mousemove', this.handleMouseMove);
+    this.canvas.addEventListener('mousedown', this.handleMouseDown);
+    window.addEventListener('mouseup', this.handleMouseUp);
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
   }
+
+  private handleMouseMove = (e: MouseEvent): void => {
+    this.mouseScreenX = e.clientX;
+    this.mouseScreenY = e.clientY;
+    this.mouseActive = true;
+  };
+
+  private handleMouseDown = (e: MouseEvent): void => {
+    if (this.mode !== 'SPACE' || this.activeModal) return;
+    this.sound.unlock();
+    if (e.button === 0) {
+      this.pointerFiring = true;
+      this.fireTwinLasers();
+    } else if (e.button === 2) {
+      this.firePlasmaCannon();
+    }
+  };
+
+  private handleMouseUp = (): void => {
+    this.pointerFiring = false;
+  };
+
+  private handleContextMenu = (e: MouseEvent): void => {
+    if (this.mode === 'SPACE') e.preventDefault();
+  };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -1192,7 +1379,14 @@ export class LastArkEngine {
     }
     this.keys.add(k);
 
-    if (k === 'e' || k === ' ') {
+    if (k === ' ' && this.mode === 'SPACE') {
+      this.fireTwinLasers();
+    } else if (k === 'q' && this.mode === 'SPACE') {
+      this.firePlasmaCannon();
+    } else if (k === 'f') {
+      if (this.mode === 'SHIP') this.launchSpaceFlight();
+      else if (this.mode === 'SPACE') this.returnToShip();
+    } else if (k === 'e' || (k === ' ' && this.mode !== 'SPACE')) {
       this.interactHeld = true;
       this.triggerInteract();
     } else if (k === 'tab') {
@@ -1225,6 +1419,9 @@ export class LastArkEngine {
     this.joyX = 0;
     this.joyY = 0;
     this.interactHeld = false;
+    this.pointerFiring = false;
+    this.fireButtonHeld = false;
+    this.boostButtonHeld = false;
   };
 
   private resize = (): void => {
@@ -1329,11 +1526,342 @@ export class LastArkEngine {
 
     if (this.mode === 'SHIP') {
       this.updateShip(dt);
+    } else if (this.mode === 'SPACE') {
+      this.updateSpace(dt);
     } else if (this.mode === 'PLANET') {
       this.updatePlanet(dt);
     }
 
     this.updateParticles(dt);
+  }
+
+  private updateSpace(dt: number): void {
+    const sw = this.ensureSpaceWorld(this.getCurrentPlanet().sector);
+    const { mx, my } = this.getMoveInput();
+
+    sw.fireCooldown = Math.max(0, sw.fireCooldown - dt);
+    sw.plasmaCooldown = Math.max(0, sw.plasmaCooldown - dt);
+    sw.shipHitFlash = Math.max(0, sw.shipHitFlash - dt);
+    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 10);
+
+    // Recharge weapon & shield capacitors
+    sw.weaponEnergy = Math.min(sw.maxWeaponEnergy, sw.weaponEnergy + dt * 28);
+    sw.shieldRegenDelay = Math.max(0, sw.shieldRegenDelay - dt);
+    if (sw.shieldRegenDelay <= 0) {
+      sw.shield = Math.min(sw.maxShield, sw.shield + dt * 9);
+    }
+
+    // Afterburner boost
+    const wantBoost =
+      (this.keys.has('shift') || this.boostButtonHeld) &&
+      (Math.abs(mx) > 0.1 || Math.abs(my) > 0.1) &&
+      sw.boostEnergy > 4;
+    sw.boosting = wantBoost;
+    if (wantBoost) {
+      sw.boostEnergy = Math.max(0, sw.boostEnergy - dt * 36);
+    } else {
+      sw.boostEnergy = Math.min(100, sw.boostEnergy + dt * 24);
+    }
+
+    // Flight acceleration & smooth drag
+    const speedBonus = 1 + (this.upgrades.thrusterEfficiency - 1) * 0.16;
+    const accel = (wantBoost ? 920 : 540) * speedBonus;
+    sw.shipVx += mx * accel * dt;
+    sw.shipVy += my * accel * dt;
+    const drag = Math.exp(-dt * (wantBoost ? 1.8 : 2.5));
+    sw.shipVx *= drag;
+    sw.shipVy *= drag;
+    const maxSpd = (wantBoost ? 580 : 340) * speedBonus;
+    const curSpd = Math.hypot(sw.shipVx, sw.shipVy);
+    if (curSpd > maxSpd) {
+      sw.shipVx = (sw.shipVx / curSpd) * maxSpd;
+      sw.shipVy = (sw.shipVy / curSpd) * maxSpd;
+    }
+
+    sw.shipX += sw.shipVx * dt;
+    sw.shipY += sw.shipVy * dt;
+
+    // Soft world radius containment
+    const rDist = Math.hypot(sw.shipX, sw.shipY);
+    if (rDist > sw.worldRadius) {
+      sw.shipX = (sw.shipX / rDist) * sw.worldRadius;
+      sw.shipY = (sw.shipY / rDist) * sw.worldRadius;
+      sw.shipVx *= 0.4;
+      sw.shipVy *= 0.4;
+    }
+
+    // Aiming: mouse cursor on desktop when active, else movement heading
+    if (this.mouseActive && !this.joyX && !this.joyY) {
+      const worldMouseX = this.mouseScreenX - window.innerWidth / 2 + this.camX;
+      const worldMouseY = this.mouseScreenY - window.innerHeight / 2 + this.camY;
+      sw.shipAngle = Math.atan2(worldMouseY - sw.shipY, worldMouseX - sw.shipX);
+    } else if (Math.abs(mx) > 0.1 || Math.abs(my) > 0.1) {
+      sw.shipAngle = Math.atan2(my, mx);
+    }
+
+    // Weapons fire
+    if (this.keys.has(' ') || this.pointerFiring || this.fireButtonHeld) {
+      this.fireTwinLasers();
+    }
+
+    // Update camera smoothly ahead of velocity
+    this.camX = lerp(this.camX, sw.shipX + sw.shipVx * 0.22, Math.min(1, dt * 6));
+    this.camY = lerp(this.camY, sw.shipY + sw.shipVy * 0.22, Math.min(1, dt * 6));
+
+    // Update asteroids
+    for (let i = sw.asteroids.length - 1; i >= 0; i--) {
+      const a = sw.asteroids[i];
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+      a.angle += a.spin * dt;
+      a.hitFlash = Math.max(0, a.hitFlash - dt);
+    }
+
+    // Update enemy raiders AI
+    for (let i = sw.raiders.length - 1; i >= 0; i--) {
+      const r = sw.raiders[i];
+      r.hitFlash = Math.max(0, r.hitFlash - dt);
+      r.fireCooldown = Math.max(0, r.fireCooldown - dt);
+      const dx = sw.shipX - r.x;
+      const dy = sw.shipY - r.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 620) {
+        r.angle = Math.atan2(dy, dx);
+        if (r.state === 'windup') {
+          r.windup -= dt;
+          r.vx *= 0.94;
+          r.vy *= 0.94;
+          if (r.windup <= 0) {
+            r.state = 'chase';
+            r.fireCooldown = 1.9;
+            const spd = 460;
+            sw.projectiles.push({
+              id: `ep-${Date.now()}-${Math.random()}`,
+              x: r.x + Math.cos(r.angle) * 20,
+              y: r.y + Math.sin(r.angle) * 20,
+              vx: Math.cos(r.angle) * spd,
+              vy: Math.sin(r.angle) * spd,
+              angle: r.angle,
+              fromPlayer: false,
+              kind: 'enemy',
+              damage: 10 + sw.sector * 2,
+              life: 1.6,
+              maxLife: 1.6,
+            });
+          }
+        } else {
+          r.state = 'chase';
+          const desired = 210;
+          const thrust = dist > desired ? 190 : dist < 130 ? -120 : 0;
+          r.vx += Math.cos(r.angle) * thrust * dt;
+          r.vy += Math.sin(r.angle) * thrust * dt;
+          // gentle strafe
+          r.vx += -Math.sin(r.angle) * 65 * dt;
+          r.vy += Math.cos(r.angle) * 65 * dt;
+          if (r.fireCooldown <= 0 && dist < 500) {
+            r.state = 'windup';
+            r.windup = 0.48;
+          }
+        }
+      } else {
+        r.state = 'patrol';
+        const hx = r.homeX - r.x;
+        const hy = r.homeY - r.y;
+        const hDist = Math.hypot(hx, hy);
+        if (hDist > 90) {
+          r.angle = Math.atan2(hy, hx);
+          r.vx += Math.cos(r.angle) * 90 * dt;
+          r.vy += Math.sin(r.angle) * 90 * dt;
+        }
+      }
+      r.vx *= Math.exp(-dt * 1.4);
+      r.vy *= Math.exp(-dt * 1.4);
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+    }
+
+    // Update projectiles & collisions
+    for (let i = sw.projectiles.length - 1; i >= 0; i--) {
+      const pr = sw.projectiles[i];
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      if (pr.life <= 0) {
+        sw.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (pr.fromPlayer) {
+        let hit = false;
+        // Check asteroids
+        for (let ai = sw.asteroids.length - 1; ai >= 0; ai--) {
+          const a = sw.asteroids[ai];
+          if (Math.hypot(pr.x - a.x, pr.y - a.y) < a.radius + 6) {
+            a.hp -= pr.damage;
+            a.hitFlash = 0.14;
+            this.spawnParticles(pr.x, pr.y, pr.kind === 'plasma' ? '#fbbf24' : '#7dd3fc', 5);
+            if (a.hp <= 0) {
+              this.spawnParticles(a.x, a.y, a.kind === 'crystal' ? '#60a5fa' : a.kind === 'shard' ? '#f5a623' : '#94a3b8', 14);
+              this.sound.playExplosion(a.radius > 28);
+              this.triggerShake(4, 0.14);
+              this.hitstopTimer = 0.025;
+              sw.asteroidsMined += 1;
+              if (a.kind !== 'rock') {
+                const count = a.radius > 28 ? 2 : 1;
+                for (let k = 0; k < count; k++) {
+                  sw.pickups.push({
+                    id: `pk-${Date.now()}-${Math.random()}`,
+                    x: a.x + (Math.random() - 0.5) * 18,
+                    y: a.y + (Math.random() - 0.5) * 18,
+                    vx: (Math.random() - 0.5) * 60,
+                    vy: (Math.random() - 0.5) * 60,
+                    kind: a.kind,
+                    amount: 2,
+                    life: 24,
+                    bobPhase: Math.random() * 6,
+                  });
+                }
+                if (a.kind === 'ore') this.notifyQuest('harvest_ore', 1);
+                if (a.kind === 'crystal') this.notifyQuest('harvest_crystal', 1);
+                if (a.kind === 'shard') this.notifyQuest('harvest_shard', 1);
+              }
+              sw.asteroids.splice(ai, 1);
+            }
+            hit = true;
+            break;
+          }
+        }
+        if (hit && pr.kind !== 'plasma') {
+          sw.projectiles.splice(i, 1);
+          continue;
+        }
+
+        // Check raiders
+        for (let ri = sw.raiders.length - 1; ri >= 0; ri--) {
+          const rd = sw.raiders[ri];
+          if (Math.hypot(pr.x - rd.x, pr.y - rd.y) < 22) {
+            rd.hp -= pr.damage;
+            rd.hitFlash = 0.16;
+            this.spawnParticles(pr.x, pr.y, '#f97316', 6);
+            if (rd.hp <= 0) {
+              this.spawnParticles(rd.x, rd.y, '#f5a623', 18);
+              this.spawnParticles(rd.x, rd.y, '#ef4444', 12);
+              this.spawnText(rd.x, rd.y - 20, 'DESTROYED', '#fcd34d');
+              this.sound.playExplosion(true);
+              this.triggerShake(7, 0.22);
+              this.hitstopTimer = 0.04;
+              sw.scoreKills += 1;
+              sw.pickups.push(
+                {
+                  id: `pk-f-${Date.now()}-${Math.random()}`,
+                  x: rd.x - 10,
+                  y: rd.y,
+                  vx: -30,
+                  vy: 20,
+                  kind: 'fuel',
+                  amount: 10,
+                  life: 24,
+                  bobPhase: 0,
+                },
+                {
+                  id: `pk-s-${Date.now()}-${Math.random()}`,
+                  x: rd.x + 10,
+                  y: rd.y,
+                  vx: 30,
+                  vy: -20,
+                  kind: 'shard',
+                  amount: 2,
+                  life: 24,
+                  bobPhase: 1.5,
+                }
+              );
+              sw.raiders.splice(ri, 1);
+            }
+            sw.projectiles.splice(i, 1);
+            break;
+          }
+        }
+      } else {
+        // Enemy bolt vs Ark-7
+        if (Math.hypot(pr.x - sw.shipX, pr.y - sw.shipY) < 24) {
+          sw.projectiles.splice(i, 1);
+          sw.shipHitFlash = 0.35;
+          sw.shieldRegenDelay = 3.2;
+          const mitigated = Math.max(3, Math.round(pr.damage * (1 - (this.upgrades.hullPlating - 1) * 0.18)));
+          if (sw.shield >= mitigated) {
+            sw.shield -= mitigated;
+            this.sound.playShieldHit();
+            this.spawnParticles(pr.x, pr.y, '#60a5fa', 8);
+          } else {
+            const remainder = mitigated - sw.shield;
+            sw.shield = 0;
+            this.hull = Math.max(0, this.hull - remainder);
+            this.sound.playDamage();
+            this.triggerShake(6, 0.18);
+            this.spawnText(sw.shipX, sw.shipY - 30, `-${Math.round(remainder)} HULL`, '#ef4444');
+            if (this.hull <= 0) {
+              this.mode = 'SHIP';
+              this.activeModal = 'GAME_OVER_DOCKED';
+              this.emitSnapshot();
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    // Update magnetic salvage pickups
+    for (let i = sw.pickups.length - 1; i >= 0; i--) {
+      const pk = sw.pickups[i];
+      pk.life -= dt;
+      pk.vx *= Math.exp(-dt * 2);
+      pk.vy *= Math.exp(-dt * 2);
+      const d = Math.hypot(sw.shipX - pk.x, sw.shipY - pk.y);
+      if (d < 170) {
+        pk.vx += ((sw.shipX - pk.x) / Math.max(1, d)) * 680 * dt;
+        pk.vy += ((sw.shipY - pk.y) / Math.max(1, d)) * 680 * dt;
+      }
+      pk.x += pk.vx * dt;
+      pk.y += pk.vy * dt;
+      if (d < 30) {
+        if (pk.kind === 'fuel') {
+          this.fuel = Math.min(this.maxFuel, this.fuel + pk.amount);
+          this.spawnText(pk.x, pk.y - 12, `+${pk.amount} FUEL`, '#34d399');
+        } else {
+          this.resources[pk.kind] += pk.amount;
+          this.spawnText(pk.x, pk.y - 12, `+${pk.amount} ${pk.kind.toUpperCase()}`, '#fcd34d');
+        }
+        this.sound.playPickup();
+        sw.pickups.splice(i, 1);
+      } else if (pk.life <= 0) {
+        sw.pickups.splice(i, 1);
+      }
+    }
+
+    // Nearest planet & context prompt
+    let nearest = sw.planets[0] || null;
+    let bestD = Infinity;
+    for (const pl of sw.planets) {
+      const d = Math.hypot(pl.x - sw.shipX, pl.y - sw.shipY);
+      if (d < bestD) {
+        bestD = d;
+        nearest = pl;
+      }
+    }
+    sw.nearestPlanetId = nearest ? nearest.planetId : null;
+
+    const nearBuoy = sw.buoys.find(
+      (b) => b.active && Math.hypot(b.x - sw.shipX, b.y - sw.shipY) < 95
+    );
+    const landable = nearest && bestD < nearest.radius + 95;
+    if (nearBuoy) {
+      this.interactPrompt = { label: 'Hail Signal', sublabel: nearBuoy.label };
+    } else if (landable && nearest) {
+      this.interactPrompt = { label: `Land: ${nearest.name}`, sublabel: nearest.biome };
+    } else {
+      this.interactPrompt = { label: 'Plasma (Q)', sublabel: `${Math.round(sw.weaponEnergy)}% Energy` };
+    }
   }
 
   private updateShip(dt: number): void {
@@ -1775,6 +2303,25 @@ export class LastArkEngine {
     const shakeY =
       this.shakeTime > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
 
+    if (this.mode === 'SPACE' && this.space) {
+      renderSpaceScene({
+        ctx: this.ctx,
+        width: w,
+        height: h,
+        time: this.elapsedTime,
+        camX: this.camX,
+        camY: this.camY,
+        shakeX,
+        shakeY,
+        space: this.space,
+        particles: this.particles,
+        floatingTexts: this.floatingTexts,
+        aimAngle: this.space.shipAngle,
+        muzzleFlash: this.muzzleFlash,
+      });
+      return;
+    }
+
     if (this.mode === 'PLANET' && this.surface) {
       renderPlanetScene({
         ctx: this.ctx,
@@ -1855,6 +2402,12 @@ export class LastArkEngine {
       maxHull: this.maxHull,
       fuel: Math.round(this.fuel),
       maxFuel: this.maxFuel,
+      shield: Math.round(this.space ? this.space.shield : this.getMaxShield()),
+      maxShield: this.getMaxShield(),
+      weaponEnergy: Math.round(this.space ? this.space.weaponEnergy : 100),
+      boostEnergy: Math.round(this.space ? this.space.boostEnergy : 100),
+      spaceKills: this.space ? this.space.scoreKills : 0,
+      spaceMined: this.space ? this.space.asteroidsMined : 0,
       powerUsed,
       powerMax,
       powerOverdraw: powerUsed > powerMax,
@@ -1914,6 +2467,10 @@ export class LastArkEngine {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);
+    this.canvas.removeEventListener('mousemove', this.handleMouseMove);
+    this.canvas.removeEventListener('mousedown', this.handleMouseDown);
+    window.removeEventListener('mouseup', this.handleMouseUp);
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.sound.dispose();
   }
 }

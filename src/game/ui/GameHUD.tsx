@@ -15,6 +15,7 @@ interface GameHUDProps {
   onToggleMute: () => void;
   onToggleFps: () => void;
   onToggleDrawer: () => void;
+  onToggleSpace: () => void;
 }
 
 function colorForRatio(ratio: number): string {
@@ -29,10 +30,12 @@ export function GameHUD({
   onToggleMute,
   onToggleFps,
   onToggleDrawer,
+  onToggleSpace,
 }: GameHUDProps) {
   const o2Ratio = snap.oxygen / Math.max(1, snap.maxOxygen);
   const hullRatio = snap.hull / Math.max(1, snap.maxHull);
   const fuelRatio = snap.fuel / Math.max(1, snap.maxFuel);
+  const shieldRatio = snap.shield / Math.max(1, snap.maxShield);
   const catColor =
     snap.catStatusLabel === 'Happy'
       ? 'text-[#34d399]'
@@ -51,15 +54,40 @@ export function GameHUD({
       <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 border-b border-[#254173]/80 bg-[#08101f]/92 px-3 py-2 safe-top safe-left safe-right">
         {/* Vitals strip */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] sm:text-xs tabular-nums">
-          <div className="flex items-center gap-1 whitespace-nowrap">
-            <span className="text-[#8fa9d1]">O2</span>
-            <span className={`font-semibold ${colorForRatio(o2Ratio)}`}>
-              {snap.oxygen}%
-            </span>
-          </div>
-          <span className="text-[#2f518f]" aria-hidden="true">
-            ·
-          </span>
+          {snap.mode === 'SPACE' ? (
+            <>
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[#8fa9d1]">Shd</span>
+                <span className={`font-semibold ${colorForRatio(shieldRatio)}`}>
+                  {snap.shield}/{snap.maxShield}
+                </span>
+              </div>
+              <span className="text-[#2f518f]" aria-hidden="true">
+                ·
+              </span>
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[#8fa9d1]">Wpn</span>
+                <span className="font-semibold text-[#f5a623]">
+                  {snap.weaponEnergy}%
+                </span>
+              </div>
+              <span className="text-[#2f518f]" aria-hidden="true">
+                ·
+              </span>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[#8fa9d1]">O2</span>
+                <span className={`font-semibold ${colorForRatio(o2Ratio)}`}>
+                  {snap.oxygen}%
+                </span>
+              </div>
+              <span className="text-[#2f518f]" aria-hidden="true">
+                ·
+              </span>
+            </>
+          )}
           <div className="flex items-center gap-1 whitespace-nowrap">
             <span className="text-[#8fa9d1]">Hull</span>
             <span className={`font-semibold ${colorForRatio(hullRatio)}`}>
@@ -102,6 +130,19 @@ export function GameHUD({
 
         {/* Utility action buttons */}
         <div className="flex items-center gap-1.5">
+          {snap.mode !== 'PLANET' && (
+            <button
+              onClick={onToggleSpace}
+              title={snap.mode === 'SPACE' ? 'Enter Ship Interior (F)' : 'Launch Space Flight (F)'}
+              className={`cursor-pointer flex h-9 items-center gap-1 rounded border px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
+                snap.mode === 'SPACE'
+                  ? 'border-[#34d399] bg-[#34d399]/20 text-[#34d399] hover:bg-[#34d399]/30'
+                  : 'border-[#60a5fa] bg-[#163059] text-[#eef4fc] hover:bg-[#1e4075]'
+              }`}
+            >
+              <span>{snap.mode === 'SPACE' ? 'Interior' : 'Fly Space'}</span>
+            </button>
+          )}
           <button
             onClick={() => onOpenModal('EVENTS_QUESTS')}
             title="Comms, Events & Quests (J)"
@@ -207,6 +248,8 @@ export function GameHUD({
           <span className="text-[#8fa9d1]">
             {snap.mode === 'PLANET'
               ? `${snap.currentPlanet.name} (${snap.currentPlanet.biome})`
+              : snap.mode === 'SPACE'
+              ? `Sector ${snap.currentPlanet.sector} · Mined ${snap.spaceMined} · Raiders ${snap.spaceKills}`
               : `Orbit: ${snap.currentPlanet.name}`}
           </span>
         </div>
