@@ -1,2 +1,3 @@
-rootProject.name = "LastArkCatCosmos"
 include ':app'
+
+apply from: 'capacitor.settings.gradle'
