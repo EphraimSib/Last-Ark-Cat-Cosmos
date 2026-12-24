@@ -6,14 +6,11 @@ You are the last human survivor escaping Earth seconds before core detonation ab
 
 ---
 
-## 1. Download the Android APK from GitHub Actions
+## 1. Download the Android APK
 
-1. Push a commit to `main` (or manually trigger the workflow).
-2. Open your repository on GitHub → click the **Actions** tab.
-3. Select the latest **Build Android Debug APK** workflow run.
-4. Scroll to **Artifacts** → click **`last-ark-cat-cosmos-debug`**.
-5. Unzip the downloaded archive to extract `app-debug.apk`.
-6. Transfer `app-debug.apk` to your Android device (API 24+), enable **Install unknown apps**, and tap to install.
+Pushing to `main` (or manually running **Build Android Debug APK**) builds an APK artifact in GitHub Actions. To publish an APK on a GitHub Release, push a version tag such as `v1.0.1`; after the build succeeds, the workflow creates the release and attaches `app-debug.apk`.
+
+To download a build artifact, open the repository's **Actions** tab, select the successful workflow run, and download **`last-ark-cat-cosmos-debug`**. Unzip it and install `app-debug.apk` on an Android device (API 24+), allowing installation from unknown apps when prompted.
 
 ---
 
@@ -33,9 +30,11 @@ npm run lint
 npm run build
 ```
 
-To sync and build with Capacitor Android locally (requires Android SDK 34 & Java 17):
+To generate and build the Capacitor Android project locally (requires Android SDK 36 & Java 21):
 
 ```bash
+mv android android-template
+npx cap add android
 npm run cap:sync
 npm run android:build
 ```
@@ -116,5 +115,5 @@ base64 -w 0 release.keystore
 
 ## 8. Known Limitations
 
-- The `android/` folder includes base configuration templates (`settings.gradle`, `build.gradle`, `app/build.gradle`, `AndroidManifest.xml`); running `npx cap add android && npx cap sync android` in a fresh Android SDK environment generates the full native Gradle wrapper binaries (`gradlew` / `gradle-wrapper.jar`) if not yet checked in.
+- The checked-in `android/` directory contains only base configuration templates. The APK workflow regenerates it from Capacitor configuration before building; locally, generate a complete project with `npx cap add android` before syncing or building.
 - The root workspace hosts the Vite app directly so it launches cleanly in browser previews without changing working directory.
