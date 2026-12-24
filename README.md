@@ -8,7 +8,7 @@ You are the last human survivor escaping Earth seconds before core detonation ab
 
 ## 1. Download the Android APK
 
-Pushing to `main` (or manually running **Build Android Debug APK**) builds an APK artifact in GitHub Actions. Push a version tag such as `v1.0.1` to create a GitHub Release after the build succeeds; the release includes `app-debug.apk`.
+Pushing to `main` (or manually running **Build Android Debug APK**) builds an APK artifact in GitHub Actions. Push a version tag such as `v1.0.1` to create a GitHub Release after the build succeeds; the release includes `app-debug.apk`. If needed, manually run the workflow with the version tag selected as its ref.
 
 To download an artifact, open the repository's **Actions** tab, select the successful workflow run, and download **`last-ark-cat-cosmos-debug`**. Unzip it and install `app-debug.apk` on an Android device (Android 7/API 24 through Android 17/API 37), allowing installation from unknown apps when prompted.
 
