@@ -2,12 +2,12 @@ apply plugin: 'com.android.application'
 
 android {
     namespace "com.lastark.catcosmos"
-    compileSdk 34
+    compileSdk 37
 
     defaultConfig {
         applicationId "com.lastark.catcosmos"
         minSdk 24
-        targetSdk 34
+        targetSdk 37
         versionCode 1
         versionName "1.0.0"
     }

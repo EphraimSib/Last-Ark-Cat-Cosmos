@@ -13,7 +13,7 @@ You are the last human survivor escaping Earth seconds before core detonation ab
 3. Select the latest **Build Android Debug APK** workflow run.
 4. Scroll to **Artifacts** → click **`last-ark-cat-cosmos-debug`**.
 5. Unzip the downloaded archive to extract `app-debug.apk`.
-6. Transfer `app-debug.apk` to your Android device (API 24+), enable **Install unknown apps**, and tap to install.
+6. Transfer `app-debug.apk` to your Android device (Android 7/API 24 through Android 17/API 37), enable **Install unknown apps**, and tap to install.
 
 ---
 
@@ -33,7 +33,7 @@ npm run lint
 npm run build
 ```
 
-To sync and build with Capacitor Android locally (requires Android SDK 34 & Java 17):
+To sync and build with Capacitor Android locally (requires Android SDK 37 & Java 17):
 
 ```bash
 npm run cap:sync
@@ -108,7 +108,7 @@ base64 -w 0 release.keystore
 ## 7. Troubleshooting
 
 - **Gradle version mismatch**: Ensure Java 17 (Temurin) is active (`java -version`). Clear `~/.gradle/caches` if stale plugins fail.
-- **Android SDK not found**: Set `ANDROID_HOME` or install `platforms;android-34` and `build-tools;34.0.0`.
+- **Android SDK not found**: Set `ANDROID_HOME` or install `platforms;android-37` and `build-tools;37.0.0`.
 - **`npx cap sync android` fails**: Make sure `npm run build` created `dist/` first, and `capacitor.config.ts` points `webDir` to `dist`.
 - **"App not installed" on device**: Uninstall older builds signed with a different debug key before installing the new APK.
 
