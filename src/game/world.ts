@@ -1,3 +1,5 @@
+import { drawCitySkyline } from '../scenes/CitySkyline';
+import { BladeMech, RiotGuard, ScytheMech, SpiderMech, TentacleMech } from '../entities/mechs';
 /** v1.0.5: planet creatures, towns, cities, police, traffic, ship lock, outfits, AETHER bot, forge. */
 import type { ExpansionHost } from './expansion';
 import { getGroundYAt } from './render/renderer';
@@ -8,6 +10,7 @@ export const OUTFITS = [
   { name: 'Crimson cape', cost: 30, color: '#b91c1c', cape: true },
   { name: 'Shadow armour', cost: 60, color: '#1f2937', cape: false },
   { name: 'Royal explorer', cost: 90, color: '#6d28d9', cape: true },
+  { name: 'Crimson sentinel', cost: 120, color: '#dc2626', cape: true },
 ];
 export interface Gear { power: number; outfit: number; owned: number[]; locked: boolean }
 export function gear(): Gear {
@@ -119,33 +122,24 @@ const raided = new WeakSet<PlanetSurfaceState>();
 /** Drawn behind the terrain, in world coordinates. */
 export function drawScenery(c: CanvasRenderingContext2D, s: PlanetSurfaceState, camX: number): void {
   if (s !== surface || !place) return;
+  if (place === 2) {
+    drawCitySkyline(c, camX, (x) => getGroundYAt(s, x), s.shipX);
+    return;
+  }
   const t = performance.now() / 1000;
-  const step = place === 2 ? 130 : 210;
+  const step = 210;
   for (let x = Math.floor((camX - 700) / step) * step; x < camX + 700; x += step) {
     if (x < 500 || Math.abs(x - s.shipX) < 200) continue;
     const n = hash(`b${x}`);
     const y = getGroundYAt(s, x) + 30;
-    const hi = place === 2 ? 190 + (n % 170) : 70 + (n % 40);
-    const wide = place === 2 ? 76 : 100;
-    c.fillStyle = place === 2 ? '#141a2e' : '#3b2f2a';
+    const hi = 70 + (n % 40);
+    const wide = 100;
+    c.fillStyle = '#3b2f2a';
     c.fillRect(x, y - hi, wide, hi);
-    if (place === 2 && n % 4 === 0) c.fillRect(x - 22, y - hi - 12, wide + 44, 16);
     c.fillStyle = n % 2 ? '#fbbf24' : '#67e8f9';
     for (let wy = y - hi + 12; wy < y - 40; wy += 22)
       for (let wx = x + 10; wx < x + wide - 10; wx += 18) if ((wx + wy + n) % 3) c.fillRect(wx, wy, 6, 8);
   }
-  if (place === 2)
-    for (let i = 0; i < 4; i++) {
-      const dir = i % 2 ? 1 : -1;
-      const x = camX + dir * (((t * (70 + i * 25) + i * 400) % 1600) - 800);
-      const y = getGroundYAt(s, camX) - 180 - i * 38;
-      c.fillStyle = i % 2 ? '#b91c1c' : '#334155';
-      c.beginPath();
-      c.ellipse(x, y, 30, 9, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#fde68a';
-      c.fillRect(x + dir * 26, y - 2, 6, 4);
-    }
 }
 
 export function drawWorld(h: ExpansionHost): void {
@@ -171,6 +165,14 @@ export function drawWorld(h: ExpansionHost): void {
       c.fill();
     }
     c.fillRect(x - 8, y - 30, 16, 14);
+    if (outfit.name === 'Crimson sentinel') {
+      c.fillStyle = '#f8fafc';
+      c.beginPath();
+      c.moveTo(x - 8, y - 30);
+      c.lineTo(x + 8, y - 30);
+      c.lineTo(x, y - 20);
+      c.fill();
+    }
   }
   const bx = h.mode === 'PLANET' ? buddyX : h.playerX - h.playerFacing * 40;
   const by = h.playerY - 48 + Math.sin(t * 3) * 4;
@@ -220,45 +222,10 @@ function drawPeople(c: CanvasRenderingContext2D, s: PlanetSurfaceState, playerX:
   }
 }
 
+const MECHS = { scorpion: ScytheMech, tentacle: TentacleMech, sentinel: BladeMech, gunner: SpiderMech, police: RiotGuard };
+
 function drawFoe(c: CanvasRenderingContext2D, f: Foe, y: number, t: number): void {
-  const { color, hp } = STATS[f.kind];
-  const x = f.x;
-  c.fillStyle = c.strokeStyle = color;
-  c.lineWidth = 4;
-  const line = (...p: number[]) => {
-    c.beginPath();
-    c.moveTo(x + p[0], y + p[1]);
-    c.quadraticCurveTo(x + p[2], y + p[3], x + p[4], y + p[5]);
-    c.stroke();
-  };
-  if (f.kind === 'scorpion') {
-    c.fillRect(x - 18, y - 22, 36, 14);
-    for (const d of [-16, -5, 6, 16]) line(d, -10, d * 1.5, -8, d * 1.4, 0);
-    line(-16, -20, -46, -66, -4, -62);
-    c.strokeStyle = '#dc2626';
-    line(-4, -62, 14, -62, 18, -42);
-  } else if (f.kind === 'tentacle') {
-    c.beginPath();
-    c.arc(x, y - 40, 13, 0, Math.PI * 2);
-    c.fill();
-    for (const d of [-20, -8, 8, 20]) line(0, -32, d * 2, -20 + Math.sin(t * 3 + d) * 9, d, 0);
-  } else {
-    // humanoid robots and officers
-    c.fillRect(x - 10, y - 46, 20, 24);
-    c.fillRect(x - 7, y - 60, 14, 12);
-    line(-6, -22, -12, -12, -8, 0);
-    line(6, -22, 12, -12, 8, 0);
-    if (f.kind === 'sentinel') {
-      c.strokeStyle = '#ef4444';
-      for (const d of [-1, 1]) line(d * 12, -34, d * 20, -18, d * 30, -4);
-    } else if (f.kind === 'gunner') {
-      c.fillRect(x - 24, y - 38, 30, 5);
-    } else {
-      c.fillStyle = 'rgba(148,163,184,.6)';
-      c.fillRect(x + 12, y - 48, 9, 46);
-    }
-  }
-  c.fillStyle = f.kind === 'police' ? '#60a5fa' : '#ef4444';
-  c.fillRect(x - 4, y - (f.kind === 'scorpion' ? 19 : 56), 8, 3);
-  c.fillRect(x - 15, y - 72, (30 * f.hp) / hp, 3);
+  MECHS[f.kind](c, f.x, y, t);
+  c.fillStyle = '#ff1f45';
+  c.fillRect(f.x - 15, y - 94, (30 * f.hp) / STATS[f.kind].hp, 3);
 }

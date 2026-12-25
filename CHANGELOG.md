@@ -1,3 +1,10 @@
+## 1.0.6
+
+- Dusk megacity skyline with fog and glow.
+- New mech enemy art, riot guards, Sunlance starfighter and Crimson sentinel outfit.
+- Asset manifest and loader.
+- Workflow renamed to android-build.yml.
+
 # Changelog
 
 ## [1.0.0] - 2026-12-24

@@ -10,6 +10,7 @@ export const SHIPS: Ship[] = [
   { id: 'nightwing', name: 'Nightwing Stealth', cost: 0, shield: 0, speed: 0, hull: '#15171c', trim: '#e0b34a', wing: 34 },
   { id: 'kestrel', name: 'Kestrel Scout', cost: 60, shield: 0, speed: 0.35, hull: '#e8eef7', trim: '#38bdf8', wing: 20 },
   { id: 'bulwark', name: 'Bulwark Gunship', cost: 140, shield: 80, speed: 0, hull: '#59636f', trim: '#ef4444', wing: 26 },
+  { id: 'sunlance', name: 'Sunlance 07 Starfighter', cost: 400, shield: 60, speed: 0.45, hull: '#f8fafc', trim: '#f97316', wing: 30 },
   { id: 'aurora', name: 'Aurora Explorer', cost: 260, shield: 50, speed: 0.25, hull: '#2b1d4a', trim: '#34d399', wing: 40 },
 ];
 
@@ -68,6 +69,10 @@ export function drawHull(c: CanvasRenderingContext2D, hit: boolean): void {
   c.stroke();
   c.fillStyle = s.trim;
   c.fillRect(-4, -2, 14, 4);
+  if (s.id === 'sunlance') {
+    c.font = 'bold 8px sans-serif';
+    c.fillText('07', -17, -13);
+  }
 }
 
 export function drawFleet(h: ExpansionHost): void {

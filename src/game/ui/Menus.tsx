@@ -1,3 +1,4 @@
+import { VERSION } from '../../core/version';
 import { useEffect, useState } from 'react';
 import type { LastArkEngine } from '../engine';
 import { loadAi, saveAi } from '../ai/online';
@@ -29,7 +30,7 @@ export function TitleMenu({ engine, muted }: { engine: LastArkEngine; muted: boo
               <button className={btn} onClick={() => { const a = loadAi(); saveAi({ ...a, voice: !a.voice }); redraw((n) => n + 1); }}>AETHER voice: {loadAi().voice ? 'on' : 'off'}</button>
             </div>
           )}
-          {page === 'about' && <p>Last Ark: Cat &amp; Cosmos, version 1.0.5. Explore planets, trade ships and protect Ark-7 with your cat Mochi.</p>}
+          {page === 'about' && <p>Last Ark: Cat &amp; Cosmos, version {VERSION}. Explore planets, trade ships and protect Ark-7 with your cat Mochi.</p>}
           {page === 'credits' && <p>Created and developed by Ephraim Sibale.</p>}
         </div>
       )}
