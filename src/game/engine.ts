@@ -56,6 +56,8 @@ import {
   SpaceWorldState,
   Upgrades,
 } from './types';
+import { drawWorld, updateWorld } from './world';
+import { sfx } from './music';
 import { drawFleet, updateFleet } from './fleet';
 import { drawBounty, updateBounty } from './bounty';
 import { speak } from './ai/online';
@@ -1584,6 +1586,7 @@ export class LastArkEngine {
     updateExpansion(this.host, dt);
     updateBounty(this.host, dt);
     updateFleet(this.host, dt);
+    updateWorld(this.host, dt);
 
     this.updateParticles(dt);
   }
@@ -2360,7 +2363,9 @@ export class LastArkEngine {
   private jumpAt = 0;
 
   public jump(): void {
-    if (performance.now() - this.jumpAt > 500) this.jumpAt = performance.now();
+    if (performance.now() - this.jumpAt <= 500) return;
+    this.jumpAt = performance.now();
+    if (!this.sound.isMuted()) sfx(220, 660, 0.2, 'square');
   }
 
   private render(): void {
@@ -2370,6 +2375,7 @@ export class LastArkEngine {
     this.playerY -= lift;
     this.renderScene();
     drawExpansion(this.host);
+    drawWorld(this.host);
     drawFleet(this.host);
     drawBounty(this.host);
     this.playerY = groundY;

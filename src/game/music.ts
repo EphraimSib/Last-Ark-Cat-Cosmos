@@ -40,3 +40,18 @@ export function setMusic(on: boolean): void {
 export function chime(): void {
   [523, 659, 784].forEach((f, i) => tone(f, 0.35, 0.08, 'sine', i * 0.09));
 }
+
+export function sfx(from: number, to: number, len: number, type: OscillatorType = 'sawtooth'): void {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.08, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(ctx.destination);
+  o.start(t);
+  o.stop(t + len);
+}

@@ -1,3 +1,5 @@
+import { sfx } from './music';
+import { shootFoe } from './world';
 /** v1.1: black hole galaxy jumps, laser gun, ship intruders, discovery-locked rooms. */
 import { generateGalaxy } from './planet/generator';
 import { getRoomRect } from './ship/layout';
@@ -24,6 +26,7 @@ export interface ExpansionHost {
   spawnText(x: number, y: number, t: string, c?: string): void;
   spawnParticles(x: number, y: number, c: string, n?: number): void;
   triggerShake(i?: number, d?: number): void;
+  sound: { isMuted(): boolean };
 }
 
 interface Intruder { x: number; y: number; row: number; hp: number; bite: number }
@@ -43,6 +46,7 @@ const ROOM_GOALS: [RoomId, number, number][] = [
 export function fireLaser(h: ExpansionHost): void {
   if (cooldown > 0 || h.activeModal || (h.mode !== 'SHIP' && h.mode !== 'PLANET')) return;
   cooldown = 0.3;
+  if (!h.sound.isMuted()) sfx(1400, 180, 0.18);
   const dir = h.playerFacing;
   const inRange = (x: number) => (x - h.playerX) * dir > 0 && Math.abs(x - h.playerX) < 340;
   const y = h.playerY - 22;
@@ -63,11 +67,13 @@ export function fireLaser(h: ExpansionHost): void {
       }
     }
   } else if (h.surface) {
+    const foeX = shootFoe(h, dir);
+    if (foeX !== null) end = foeX;
     const s = h.surface;
     const hit = s.aliens
       .filter((a) => a.behavior === 'territorial' && a.hp > 0 && inRange(a.x))
       .sort((a, b) => Math.abs(a.x - h.playerX) - Math.abs(b.x - h.playerX))[0];
-    if (hit) {
+    if (hit && foeX === null) {
       end = hit.x;
       h.spawnParticles(hit.x, y, '#ff5470', 10);
       if (--hit.hp <= 0) {

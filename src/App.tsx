@@ -7,7 +7,7 @@ import { GameHUD } from './game/ui/GameHUD';
 import { Overlays } from './game/ui/Overlays';
 import { TitleScreen } from './game/ui/TitleScreen';
 import { TouchControls } from './game/ui/TouchControls';
-import { StationShop, TitleMenu } from './game/ui/Menus';
+import { GearButtons, StationShop, TitleMenu } from './game/ui/Menus';
 import { view } from './game/fleet';
 import { startMusic } from './game/music';
 
@@ -69,9 +69,11 @@ export default function App() {
       {snap && snap.mode !== 'TITLE' && engine && (
         <>
           <StationShop engine={engine} />
+          {!snap.activeModal && <GearButtons key={snap.mode} engine={engine} mode={snap.mode} />}
           {snap.mode === 'SPACE' && !snap.activeModal && (
             <button
-              className="absolute right-3 top-16 z-20 rounded border border-amber-300 bg-[#0b1426]/90 px-3 py-1.5 text-xs font-bold text-amber-200"
+              style={{ right: 160, bottom: 64 }}
+              className="absolute z-20 rounded border border-amber-300 bg-[#0b1426]/90 px-3 py-1.5 text-xs font-bold text-amber-200"
               onClick={() => { view.first = !view.first; setViewTick((n) => n + 1); }}
             >
               VIEW: {view.first ? '1ST' : '3RD'}

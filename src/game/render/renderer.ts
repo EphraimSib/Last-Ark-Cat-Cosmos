@@ -1,3 +1,4 @@
+import { drawScenery } from '../world';
 import { ROOM_DEFINITIONS } from '../../data/blueprints';
 import { BIOME_PALETTES } from '../../data/species';
 import { getRoomRect, ROOM_H, ROOM_W } from '../ship/layout';
@@ -933,6 +934,8 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
   ctx.translate(width / 2 + p.shakeX, height / 2 + p.shakeY);
   ctx.scale(p.zoom, p.zoom);
   ctx.translate(-p.camX, -p.camY);
+
+  drawScenery(ctx, surface, p.camX);
 
   // Terrain polygon
   ctx.fillStyle = pal.groundBody;
