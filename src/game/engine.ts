@@ -56,6 +56,8 @@ import {
   SpaceWorldState,
   Upgrades,
 } from './types';
+import { drawFleet, updateFleet } from './fleet';
+import { drawBounty, updateBounty } from './bounty';
 import { speak } from './ai/online';
 import { drawExpansion, ExpansionHost, fireLaser, updateExpansion } from './expansion';
 
@@ -1483,7 +1485,50 @@ export class LastArkEngine {
     return { mx, my };
   }
 
+  private paused = false;
+
+  public dock(): void {
+    this.paused = true;
+    this.fuel = this.maxFuel;
+    this.oxygen = this.maxOxygen;
+    this.hull = this.maxHull;
+    if (this.space) {
+      this.space.shield = this.space.maxShield;
+      this.space.weaponEnergy = this.space.maxWeaponEnergy;
+    }
+    this.saveNow();
+    this.emitSnapshot();
+  }
+
+  public undock(): void {
+    this.paused = false;
+  }
+
+  public crystals(): number {
+    return this.resources.crystal;
+  }
+
+  public spendCrystals(n: number): boolean {
+    if (this.resources.crystal < n) return false;
+    this.resources.crystal -= n;
+    this.saveNow();
+    this.emitSnapshot();
+    return true;
+  }
+
+  public toTitle(): void {
+    this.saveNow();
+    this.paused = false;
+    if (this.activeModal) {
+      this.setModal(null);
+      return;
+    }
+    this.mode = 'TITLE';
+    this.emitSnapshot();
+  }
+
   private update(dt: number): void {
+    if (this.paused) return;
     this.elapsedTime += dt;
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
@@ -1537,6 +1582,8 @@ export class LastArkEngine {
       this.updatePlanet(dt);
     }
     updateExpansion(this.host, dt);
+    updateBounty(this.host, dt);
+    updateFleet(this.host, dt);
 
     this.updateParticles(dt);
   }
@@ -2323,6 +2370,8 @@ export class LastArkEngine {
     this.playerY -= lift;
     this.renderScene();
     drawExpansion(this.host);
+    drawFleet(this.host);
+    drawBounty(this.host);
     this.playerY = groundY;
   }
 

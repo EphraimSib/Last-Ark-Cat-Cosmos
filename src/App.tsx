@@ -7,12 +7,32 @@ import { GameHUD } from './game/ui/GameHUD';
 import { Overlays } from './game/ui/Overlays';
 import { TitleScreen } from './game/ui/TitleScreen';
 import { TouchControls } from './game/ui/TouchControls';
+import { StationShop, TitleMenu } from './game/ui/Menus';
+import { view } from './game/fleet';
+import { startMusic } from './game/music';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<LastArkEngine | null>(null);
   const [snap, setSnap] = useState<GameSnapshot | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const [, setViewTick] = useState(0);
+
+  useEffect(() => {
+    const back = () => {
+      const e = engineRef.current;
+      setDrawerOpen(false);
+      e?.undock();
+      e?.toTitle();
+    };
+    window.addEventListener('pointerdown', startMusic);
+    window.addEventListener('hw-back', back);
+    return () => {
+      window.removeEventListener('pointerdown', startMusic);
+      window.removeEventListener('hw-back', back);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -44,8 +64,19 @@ export default function App() {
         />
       )}
 
+      {snap?.mode === 'TITLE' && engine && <TitleMenu engine={engine} muted={snap.muted} />}
+
       {snap && snap.mode !== 'TITLE' && engine && (
         <>
+          <StationShop engine={engine} />
+          {snap.mode === 'SPACE' && !snap.activeModal && (
+            <button
+              className="absolute right-3 top-16 z-20 rounded border border-amber-300 bg-[#0b1426]/90 px-3 py-1.5 text-xs font-bold text-amber-200"
+              onClick={() => { view.first = !view.first; setViewTick((n) => n + 1); }}
+            >
+              VIEW: {view.first ? '1ST' : '3RD'}
+            </button>
+          )}
           <GameHUD
             snap={snap}
             onOpenModal={(m) => engine.setModal(m)}

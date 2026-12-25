@@ -1,3 +1,4 @@
+import { drawHull } from '../fleet';
 import { FloatingText, Particle } from './renderer';
 import {
   SpaceAnomalyBuoy,
@@ -285,6 +286,7 @@ function drawArkShip(
   ctx.save();
   ctx.translate(space.shipX, space.shipY);
   ctx.rotate(space.shipAngle);
+  ctx.scale(1.45, 1.45);
 
   const speed = Math.hypot(space.shipVx, space.shipVy);
   const thrustLen =
@@ -306,71 +308,7 @@ function drawArkShip(
     ctx.fill();
   }
 
-  // Swept wings matching Ark-7 cockpit palette
-  ctx.fillStyle = '#1e3a6b';
-  ctx.strokeStyle = '#60a5fa';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(8, -8);
-  ctx.lineTo(-14, -23);
-  ctx.lineTo(-19, -18);
-  ctx.lineTo(-14, -7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(8, 8);
-  ctx.lineTo(-14, 23);
-  ctx.lineTo(-19, 18);
-  ctx.lineTo(-14, 7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Wingtip laser cannon barrels
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillRect(-2, -19, 16, 3);
-  ctx.fillRect(-2, 16, 16, 3);
-
-  // Muzzle flashes
-  if (muzzleFlash > 0) {
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(17, -17.5, 6 * muzzleFlash, 0, Math.PI * 2);
-    ctx.arc(17, 17.5, 6 * muzzleFlash, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Main ivory & cobalt fuselage
-  ctx.fillStyle = space.shipHitFlash > 0 ? '#fecaca' : '#eef4fc';
-  ctx.strokeStyle = '#254173';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(27, 0);
-  ctx.lineTo(10, -10);
-  ctx.lineTo(-16, -12);
-  ctx.lineTo(-20, -6);
-  ctx.lineTo(-20, 6);
-  ctx.lineTo(-16, 12);
-  ctx.lineTo(10, 10);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Amber racing stripe
-  ctx.fillStyle = '#f5a623';
-  ctx.fillRect(-10, -9, 7, 18);
-
-  // Cobalt cockpit canopy
-  ctx.fillStyle = '#0ea5e9';
-  ctx.beginPath();
-  ctx.ellipse(6, 0, 9, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#bae6fd';
-  ctx.beginPath();
-  ctx.ellipse(8, -1.2, 4, 1.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawHull(ctx, space.shipHitFlash > 0);
 
   // Shield shimmer ring on hit
   if (space.shipHitFlash > 0 && space.shield > 0) {

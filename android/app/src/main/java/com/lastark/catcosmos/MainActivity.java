@@ -35,7 +35,18 @@ public class MainActivity extends BridgeActivity {
         if (hasFocus) hideBars();
     }
 
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('hw-back'))", null);
+    }
+
     private class Voice {
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(() -> finish());
+        }
+
         @JavascriptInterface
         public void speak(String text) {
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "aether");
