@@ -1,4 +1,8 @@
-import { drawScenery } from '../world';
+import { drawScenery, gear, getMuzzleFlash, getWeaponRecoil } from '../world';
+import { currentShip } from '../fleet';
+import { drawVerticalLander2D } from './artwork2d';
+import { drawPlayer3D } from './player3d';
+import { drawSpecies3D } from './entities3d';
 import { ROOM_DEFINITIONS } from '../../data/blueprints';
 import { BIOME_PALETTES } from '../../data/species';
 import { getRoomRect, ROOM_H, ROOM_W } from '../ship/layout';
@@ -68,6 +72,13 @@ export interface PlanetRenderParams {
   shakeX: number;
   shakeY: number;
   surface: PlanetSurfaceState;
+  shipOffsetY?: number;
+  shipThrust?: number;
+  legDeploy?: number;
+  rampDeploy?: number;
+  entryHeat?: number;
+  hidePlayer?: boolean;
+  skyDim?: number;
   playerX: number;
   playerY: number;
   playerFacing: 1 | -1;
@@ -115,82 +126,19 @@ function drawAstronaut(
   hitFlash = 0,
   headlamp = false
 ): void {
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-
-  // Contact shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.38)';
-  ctx.beginPath();
-  ctx.ellipse(0, 2, 13, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const bob = Math.abs(Math.sin(walkPhase)) * 3;
-  const legSwing = Math.sin(walkPhase) * 5;
-
-  ctx.scale(facing, 1);
-
-  if (headlamp) {
-    const grad = ctx.createLinearGradient(8, -32, 145, -18);
-    grad.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
-    grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(10, -34);
-    ctx.lineTo(148, -68);
-    ctx.lineTo(148, 8);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Backpack oxygen tank
-  ctx.fillStyle = '#3b5d99';
-  ctx.fillRect(-14, -34 - bob, 8, 20);
-  ctx.fillStyle = '#f5a623';
-  ctx.fillRect(-13, -32 - bob, 6, 4);
-
-  // Legs
-  ctx.fillStyle = hitFlash > 0 ? '#ef4444' : '#cbd5e1';
-  ctx.fillRect(-6 + legSwing * 0.6, -15, 6, 14);
-  ctx.fillRect(1 - legSwing * 0.6, -15, 6, 14);
-  // Boots
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(-7 + legSwing * 0.6, -4, 9, 5);
-  ctx.fillRect(0 - legSwing * 0.6, -4, 9, 5);
-
-  // Torso suit
-  ctx.fillStyle = hitFlash > 0 ? '#fca5a5' : '#eef4fc';
-  ctx.fillRect(-9, -35 - bob, 18, 22);
-  ctx.fillStyle = '#2563eb';
-  ctx.fillRect(-9, -24 - bob, 18, 4);
-  ctx.fillStyle = '#f5a623';
-  ctx.fillRect(-4, -32 - bob, 7, 5);
-
-  // Helmet
-  ctx.fillStyle = hitFlash > 0 ? '#fee2e2' : '#f8fafc';
-  ctx.beginPath();
-  ctx.arc(0, -43 - bob, 11, 0, Math.PI * 2);
-  ctx.fill();
-  // Visor
-  ctx.fillStyle = '#0f2b5c';
-  ctx.beginPath();
-  ctx.roundRect(-2, -49 - bob, 12, 11, 4);
-  ctx.fill();
-  ctx.fillStyle = '#7dd3fc';
-  ctx.fillRect(2, -47 - bob, 5, 3);
-
-  // Tiny antenna
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-6, -52 - bob);
-  ctx.lineTo(-9, -60 - bob);
-  ctx.stroke();
-  ctx.fillStyle = '#34d399';
-  ctx.beginPath();
-  ctx.arc(-9, -60 - bob, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
+  const g = gear();
+  drawPlayer3D(ctx, x, y, {
+    outfitIndex: g.outfit,
+    weaponId: g.weapon,
+    facing,
+    walkPhase,
+    hitFlash,
+    headlamp,
+    recoil: getWeaponRecoil(),
+    muzzleFlash: getMuzzleFlash(),
+    time: performance.now() * 0.001,
+    scale: 1,
+  });
 }
 
 function drawCat(
@@ -763,79 +711,7 @@ function drawAlien(
   y: number,
   time: number
 ): void {
-  ctx.save();
-  ctx.translate(Math.round(alien.x), Math.round(y));
-
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(0, 2, alien.size * 0.65, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const bob = Math.abs(Math.sin(alien.walkPhase)) * 4;
-  ctx.scale(alien.facing, 1);
-
-  if (alien.state === 'WINDUP') {
-    // Telegraph warning glow
-    ctx.fillStyle = `rgba(239, 68, 68, ${0.4 + Math.sin(time * 24) * 0.3})`;
-    ctx.beginPath();
-    ctx.arc(0, -alien.size * 0.6, alien.size * 0.9, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = alien.state === 'WINDUP' ? '#fca5a5' : alien.color;
-  if (alien.behavior === 'grazer') {
-    ctx.beginPath();
-    ctx.ellipse(0, -16 - bob, alien.size * 0.62, alien.size * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(-10, -10, 4, 10);
-    ctx.fillRect(6, -10, 4, 10);
-    ctx.fillStyle = alien.accent;
-    ctx.beginPath();
-    ctx.arc(10, -20 - bob, 4, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (alien.behavior === 'scout') {
-    const hover = Math.sin(time * 4 + alien.homeX) * 6;
-    ctx.beginPath();
-    ctx.arc(0, -34 + hover, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = alien.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-6, -22 + hover);
-    ctx.lineTo(-10, -10 + hover * 0.4);
-    ctx.moveTo(6, -22 + hover);
-    ctx.lineTo(10, -10 + hover * 0.4);
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(4, -37 + hover, 5, 4);
-  } else {
-    // Territorial armored silhouette
-    ctx.beginPath();
-    ctx.moveTo(-alien.size * 0.6, -4);
-    ctx.lineTo(-alien.size * 0.3, -alien.size * 0.9 - bob);
-    ctx.lineTo(alien.size * 0.55, -alien.size * 0.65 - bob);
-    ctx.lineTo(alien.size * 0.65, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(6, -alien.size * 0.62 - bob, 6, 4);
-  }
-
-  ctx.restore();
-
-  if (alien.scanned) {
-    ctx.fillStyle = '#34d399';
-    ctx.font = '600 9px "IBM Plex Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('CODEX ✓', alien.x, y - alien.size - 20);
-    ctx.textAlign = 'left';
-  } else if (alien.scanProgress > 0) {
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(alien.x - 20, y - alien.size - 22, 40, 5);
-    ctx.fillStyle = '#34d399';
-    ctx.fillRect(alien.x - 20, y - alien.size - 22, 40 * alien.scanProgress, 5);
-  }
+  drawSpecies3D(ctx, alien, y, time);
 }
 
 function drawBeacon(
@@ -884,7 +760,8 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
   const { ctx, width, height, surface, time } = p;
   const pal = BIOME_PALETTES[surface.planet.biome];
 
-  // Sky gradient
+  // Sky gradient (transitions smoothly toward deep space during takeoff/entry)
+  const skyDim = Math.max(0, Math.min(1, p.skyDim ?? 0));
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
   skyGrad.addColorStop(0, pal.skyTop);
   skyGrad.addColorStop(0.68, pal.skyBottom);
@@ -892,19 +769,43 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height);
 
+  if (skyDim > 0.01) {
+    ctx.fillStyle = `rgba(3, 7, 18, ${skyDim * 0.92})`;
+    ctx.fillRect(0, 0, width, height);
+  }
+
   // Stars & distant planet moon
+  const starBoost = 0.8 + skyDim * 0.7;
+  const starScrollY = skyDim * 220;
   for (const s of surface.ambientStars) {
     const sx = ((s.x - p.camX * 0.08) % width + width) % width;
-    ctx.fillStyle = `rgba(240,248,255,${s.a * 0.8})`;
-    ctx.fillRect(sx, s.y, s.r, s.r);
+    const syStar = ((s.y + starScrollY) % height + height) % height;
+    ctx.fillStyle = `rgba(240,248,255,${Math.min(1, s.a * starBoost)})`;
+    const r = s.r * (1 + skyDim * 0.35);
+    ctx.fillRect(sx, syStar, r, r);
   }
+  // Volumetric 3D-shaded crescent planet moon with atmospheric rim glow
   const moonX = width * 0.76 - p.camX * 0.04;
-  ctx.fillStyle = pal.horizon;
-  ctx.globalAlpha = 0.25;
+  const moonY = 118 + skyDim * 80;
+  ctx.save();
+  ctx.globalAlpha = 0.85 * (1 - skyDim * 0.45);
+  const mHalo = ctx.createRadialGradient(moonX, moonY, 46, moonX, moonY, 82);
+  mHalo.addColorStop(0, pal.horizon);
+  mHalo.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = mHalo;
   ctx.beginPath();
-  ctx.arc(moonX, 118, 52, 0, Math.PI * 2);
+  ctx.arc(moonX, moonY, 82, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
+  const mGrad = ctx.createRadialGradient(moonX - 18, moonY - 16, 8, moonX, moonY, 54);
+  mGrad.addColorStop(0, '#f8fafc');
+  mGrad.addColorStop(0.42, pal.horizon);
+  mGrad.addColorStop(0.85, pal.skyTop);
+  mGrad.addColorStop(1, '#040914');
+  ctx.fillStyle = mGrad;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   // Far parallax hills
   ctx.fillStyle = pal.farHill;
@@ -960,41 +861,19 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
   }
   ctx.stroke();
 
-  // Landed Ark-7 ship backdrop
+  // Detailed Vertical Starship Lander matching currently equipped ship
   const sy = getGroundYAt(surface, surface.shipX);
-  ctx.save();
-  ctx.translate(surface.shipX, sy);
-  ctx.fillStyle = '#1e355e';
-  ctx.strokeStyle = '#60a5fa';
-  ctx.lineWidth = 2;
-  // Landing struts
-  ctx.fillRect(-74, -22, 16, 26);
-  ctx.fillRect(58, -22, 16, 26);
-  // Main fuselage
-  ctx.beginPath();
-  ctx.roundRect(-92, -110, 184, 88, 18);
-  ctx.fill();
-  ctx.stroke();
-  // Cockpit window
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(36, -94, 42, 26);
-  // Hazard airlock door
-  ctx.fillStyle = '#0f1c33';
-  ctx.fillRect(-18, -68, 36, 48);
-  drawHazardStripe(ctx, -20, -76, 40, 8);
-  // Ramp
-  ctx.fillStyle = '#475569';
-  ctx.beginPath();
-  ctx.moveTo(-16, -20);
-  ctx.lineTo(16, -20);
-  ctx.lineTo(30, 4);
-  ctx.lineTo(-30, 4);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#eef4fc';
-  ctx.font = '700 12px "Archivo", sans-serif';
-  ctx.fillText('ARK-7', -74, -76);
-  ctx.restore();
+  drawVerticalLander2D(
+    ctx,
+    currentShip().id,
+    surface.shipX,
+    sy + (p.shipOffsetY ?? 0),
+    time,
+    p.shipThrust ?? 0,
+    p.legDeploy ?? 1,
+    p.rampDeploy ?? 1,
+    p.entryHeat ?? 0
+  );
 
   // Beacons
   for (const b of surface.beacons) {
@@ -1018,27 +897,36 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
     ctx.fill();
   }
 
-  // Resource nodes
+  // Resource nodes with 3D crystal bevel shading & ground shadow
   for (const n of surface.nodes) {
     if (n.charges <= 0) continue;
     const ny = getGroundYAt(surface, n.x);
-    ctx.fillStyle =
-      n.kind === 'ore' ? '#94a3b8' : n.kind === 'crystal' ? '#60a5fa' : '#f5a623';
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(n.x, ny + 2, 21, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const base = n.kind === 'ore' ? '#64748b' : n.kind === 'crystal' ? '#0284c7' : '#d97706';
+    const hi = n.kind === 'ore' ? '#e2e8f0' : n.kind === 'crystal' ? '#bae6fd' : '#fef08a';
+    const ng = ctx.createLinearGradient(n.x - 16, ny - 36, n.x + 18, ny + 2);
+    ng.addColorStop(0, hi);
+    ng.addColorStop(0.55, base);
+    ng.addColorStop(1, '#0f172a');
+    ctx.fillStyle = ng;
     ctx.beginPath();
     ctx.moveTo(n.x - 16, ny + 2);
     ctx.lineTo(n.x - 8, ny - 28);
-    ctx.lineTo(n.x + 2, ny - 36);
+    ctx.lineTo(n.x + 2, ny - 38);
     ctx.lineTo(n.x + 15, ny - 20);
     ctx.lineTo(n.x + 18, ny + 2);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.fillStyle = '#eef4fc';
     ctx.font = '600 9px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`${n.kind.toUpperCase()} ${n.charges}`, n.x, ny - 44);
+    ctx.fillText(`${n.kind.toUpperCase()} ${n.charges}`, n.x, ny - 46);
     ctx.textAlign = 'left';
   }
 
@@ -1047,26 +935,20 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
     drawAlien(ctx, a, getGroundYAt(surface, a.x), time);
   }
 
-  // Scan beam if actively scanning
-  if (p.scanTarget) {
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(p.playerX, p.playerY - 34);
-    ctx.lineTo(p.scanTarget.x, getGroundYAt(surface, p.scanTarget.x) - 18);
-    ctx.stroke();
-  }
+  // Scanning beam is now projected automatically by the AETHER drone itself
 
-  // Player astronaut
-  drawAstronaut(
-    ctx,
-    p.playerX,
-    p.playerY,
-    p.playerFacing,
-    p.playerWalkPhase,
-    p.playerHitFlash,
-    true
-  );
+  // Player astronaut (hidden inside ship during automatic landing/takeoff)
+  if (!p.hidePlayer) {
+    drawAstronaut(
+      ctx,
+      p.playerX,
+      p.playerY,
+      p.playerFacing,
+      p.playerWalkPhase,
+      p.playerHitFlash,
+      true
+    );
+  }
 
   // Subtle particles
   for (const pt of p.particles) {
@@ -1089,11 +971,37 @@ export function renderPlanetScene(p: PlanetRenderParams): void {
 
   ctx.restore();
 
-  // Atmospheric biome mist
-  ctx.fillStyle = pal.fogColor;
-  ctx.fillRect(0, height * 0.72, width, height * 0.28);
+  // Atmospheric biome mist + floating spores / embers / snow
+  if (skyDim < 0.98) {
+    ctx.globalAlpha = 1 - skyDim;
+    const mistGrad = ctx.createLinearGradient(0, height * 0.65, 0, height);
+    mistGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    mistGrad.addColorStop(1, pal.fogColor);
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(0, height * 0.65, width, height * 0.35);
 
-  if (p.inSafeZone) {
+    const pColor =
+      surface.planet.biome === 'Ash'
+        ? '#fb923c'
+        : surface.planet.biome === 'Frozen'
+        ? '#e0f2fe'
+        : pal.floraColor;
+    ctx.fillStyle = pColor;
+    for (let i = 0; i < 24; i++) {
+      const px = ((i * 97 + time * (18 + (i % 5) * 6) - p.camX * 0.3) % width + width) % width;
+      const py =
+        surface.planet.biome === 'Ash'
+          ? ((height - ((i * 61 + time * (22 + (i % 4) * 8)) % height)) + height) % height
+          : ((i * 53 + Math.sin(time + i) * 28 + (surface.planet.biome === 'Frozen' ? time * 30 : 0)) % height + height) % height;
+      ctx.globalAlpha = (1 - skyDim) * (0.28 + (i % 3) * 0.16);
+      ctx.beginPath();
+      ctx.arc(px, py, 1.5 + (i % 2) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (p.inSafeZone && !p.hidePlayer) {
     ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';

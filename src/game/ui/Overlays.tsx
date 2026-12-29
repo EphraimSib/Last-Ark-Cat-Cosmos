@@ -4,6 +4,8 @@ import { CRAFT_RECIPES, ROOM_DEFINITIONS } from '../../data/blueprints';
 import { SPECIES_CATALOG } from '../../data/species';
 import { aether } from '../ai/aether';
 import { GameSnapshot, RoomId } from '../types';
+import { getArchetypeLabel, getPlanetArchetype } from '../world';
+import { ForgeOutfitsContent } from './Menus';
 
 interface OverlaysProps {
   snap: GameSnapshot;
@@ -13,6 +15,8 @@ interface OverlaysProps {
   onLandPlanet: () => void;
   onReturnShip: () => void;
   onLaunchSpace: () => void;
+  onExitToPlanet: () => void;
+  onStartTakeoff: () => void;
   onCraft: (recipeId: string) => void;
   onToggleRoomPower: (roomId: RoomId) => void;
   onAdjustPower: (delta: number) => void;
@@ -26,6 +30,7 @@ interface OverlaysProps {
   onCompleteRepairMiniGame: () => void;
   onResetGame: () => void;
   onOpenModal: (modal: GameSnapshot['activeModal']) => void;
+  onSpendCrystals: (n: number) => boolean;
 }
 
 function ModalShell({
@@ -41,25 +46,25 @@ function ModalShell({
 }) {
   return (
     <div className="ui-modal fixed inset-0 z-30 flex items-center justify-center bg-[#060c18]/80 p-3 safe-top safe-bottom">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#3b5d99] bg-[#0b172e] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#254173] px-4 py-3">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#eef4fc]">
+      <div className="flex max-h-[88%] min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-[#3b5d99] bg-[#0b172e] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#254173] px-4 py-3">
+          <div className="min-w-0 pr-2">
+            <h2 className="font-display truncate text-lg font-bold text-[#eef4fc]">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-[#8fa9d1]">{subtitle}</p>
+              <p className="truncate text-xs text-[#8fa9d1]">{subtitle}</p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="cursor-pointer rounded border border-[#2f518f] p-1.5 text-[#c9d7ee] hover:bg-[#192f57]"
+            className="shrink-0 cursor-pointer rounded border border-[#2f518f] p-1.5 text-[#c9d7ee] hover:bg-[#192f57]"
             aria-label="Close panel"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="game-scroll flex-1 p-4">{children}</div>
+        <div className="game-scroll min-h-0 flex-1 p-4">{children}</div>
       </div>
     </div>
   );
@@ -80,6 +85,7 @@ export function Overlays(props: OverlaysProps) {
     false,
     false,
   ]);
+  const [workshopTab, setWorkshopTab] = useState<'craft' | 'forge'>('craft');
 
   if (!snap.activeModal || snap.activeModal === 'EVENTS_QUESTS') return null;
 
@@ -159,9 +165,29 @@ export function Overlays(props: OverlaysProps) {
           {/* Selected planet briefing */}
           <div className="rounded-md border border-[#254173] bg-[#0f1c36] p-4">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-base font-bold text-[#eef4fc]">
-                {selected.name} · Sector {selected.sector}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-display text-base font-bold text-[#eef4fc]">
+                  {selected.name} · Sector {selected.sector}
+                </h3>
+                {(() => {
+                  const arch = getPlanetArchetype(selected.id);
+                  const cls =
+                    arch === 'empty'
+                      ? 'border-slate-400/60 bg-slate-800/80 text-slate-200'
+                      : arch === 'arena'
+                      ? 'border-rose-400/70 bg-rose-950/70 text-rose-200'
+                      : arch === 'wildlife'
+                      ? 'border-emerald-400/60 bg-emerald-950/70 text-emerald-200'
+                      : arch === 'city'
+                      ? 'border-sky-400/60 bg-sky-950/70 text-sky-200'
+                      : 'border-amber-400/60 bg-amber-950/70 text-amber-200';
+                  return (
+                    <span className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${cls}`}>
+                      {getArchetypeLabel(arch)}
+                    </span>
+                  );
+                })()}
+              </div>
               <span className="font-mono text-[11px] text-[#8fa9d1]">
                 {selected.visited ? 'Visited' : selected.scanned ? 'Scanned' : 'Unscanned'}
               </span>
@@ -186,7 +212,23 @@ export function Overlays(props: OverlaysProps) {
                   Warp Jump (-{fuelCost} Fuel)
                 </button>
               )}
-              {isCurrent && snap.mode === 'SHIP' && (
+              {isCurrent && snap.mode === 'SHIP' && snap.landedOnPlanet && (
+                <>
+                  <button
+                    onClick={props.onExitToPlanet}
+                    className="cursor-pointer rounded bg-[#dc2626] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#b91c1c]"
+                  >
+                    EXIT to Surface
+                  </button>
+                  <button
+                    onClick={props.onStartTakeoff}
+                    className="cursor-pointer rounded bg-[#f5a623] px-4 py-2 text-xs font-bold text-[#08101f] hover:bg-[#e59718]"
+                  >
+                    Take Off to Space
+                  </button>
+                </>
+              )}
+              {isCurrent && snap.mode === 'SHIP' && !snap.landedOnPlanet && (
                 <>
                   <button
                     onClick={props.onLaunchSpace}
@@ -320,7 +362,7 @@ export function Overlays(props: OverlaysProps) {
     );
   }
 
-  // Workshop Crafting
+  // Workshop Crafting + Forge & Outfits
   if (snap.activeModal === 'WORKSHOP') {
     return (
       <ModalShell
@@ -328,62 +370,92 @@ export function Overlays(props: OverlaysProps) {
         subtitle={`Ore ${snap.resources.ore} · Crystal ${snap.resources.crystal} · Shard ${snap.resources.shard} · Seed ${snap.resources.seeds}`}
         onClose={onClose}
       >
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {CRAFT_RECIPES.map((rec) => {
-            const alreadyBuilt =
-              rec.roomId &&
-              snap.rooms.find((r) => r.id === rec.roomId)?.unlocked;
-            const c = rec.cost;
-            const canAfford =
-              (!c.ore || snap.resources.ore >= c.ore) &&
-              (!c.crystal || snap.resources.crystal >= c.crystal) &&
-              (!c.shard || snap.resources.shard >= c.shard) &&
-              (!c.seeds || snap.resources.seeds >= c.seeds);
-            return (
-              <div
-                key={rec.id}
-                className="flex flex-col justify-between rounded-md border border-[#254173] bg-[#0f1c36] p-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-sm font-bold text-[#eef4fc]">
-                      {rec.name}
-                    </h3>
-                    <span className="font-mono text-[10px] text-[#8fa9d1]">
-                      {rec.category}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-[#b5c7e3]">{rec.description}</p>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#254173] pt-2">
-                  <span className="font-mono text-[10px] text-[#93c5fd]">
-                    {[
-                      c.ore ? `${c.ore} Ore` : null,
-                      c.crystal ? `${c.crystal} Crystal` : null,
-                      c.shard ? `${c.shard} Shard` : null,
-                      c.seeds ? `${c.seeds} Seed` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  <button
-                    disabled={Boolean(alreadyBuilt) || !canAfford}
-                    onClick={() => props.onCraft(rec.id)}
-                    className={`cursor-pointer rounded px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
-                      alreadyBuilt
-                        ? 'cursor-default bg-[#1f365c] text-[#8fa9d1]'
-                        : canAfford
-                        ? 'bg-[#f5a623] text-[#08101f] hover:bg-[#e59718]'
-                        : 'cursor-not-allowed bg-[#1b2b4a] text-[#64748b]'
-                    }`}
-                  >
-                    {alreadyBuilt ? 'Built' : 'Craft'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div className="mb-3 flex gap-2 border-b border-[#254173] pb-2.5">
+          <button
+            onClick={() => setWorkshopTab('craft')}
+            className={`cursor-pointer rounded border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              workshopTab === 'craft'
+                ? 'border-[#60a5fa] bg-[#163059] text-[#eef4fc]'
+                : 'border-[#254173] bg-[#0b1426] text-[#8fa9d1] hover:text-white'
+            }`}
+          >
+            Craft &amp; Build
+          </button>
+          <button
+            onClick={() => setWorkshopTab('forge')}
+            className={`cursor-pointer rounded border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              workshopTab === 'forge'
+                ? 'border-amber-300 bg-amber-500/20 text-amber-200'
+                : 'border-[#254173] bg-[#0b1426] text-[#8fa9d1] hover:text-white'
+            }`}
+          >
+            Forge &amp; Outfits
+          </button>
         </div>
+
+        {workshopTab === 'forge' ? (
+          <ForgeOutfitsContent
+            crystals={snap.resources.crystal}
+            onSpendCrystals={props.onSpendCrystals}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {CRAFT_RECIPES.map((rec) => {
+              const alreadyBuilt =
+                rec.roomId &&
+                snap.rooms.find((r) => r.id === rec.roomId)?.unlocked;
+              const c = rec.cost;
+              const canAfford =
+                (!c.ore || snap.resources.ore >= c.ore) &&
+                (!c.crystal || snap.resources.crystal >= c.crystal) &&
+                (!c.shard || snap.resources.shard >= c.shard) &&
+                (!c.seeds || snap.resources.seeds >= c.seeds);
+              return (
+                <div
+                  key={rec.id}
+                  className="flex flex-col justify-between rounded-md border border-[#254173] bg-[#0f1c36] p-3"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold text-[#eef4fc]">
+                        {rec.name}
+                      </h3>
+                      <span className="font-mono text-[10px] text-[#8fa9d1]">
+                        {rec.category}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#b5c7e3]">{rec.description}</p>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#254173] pt-2">
+                    <span className="font-mono text-[10px] text-[#93c5fd]">
+                      {[
+                        c.ore ? `${c.ore} Ore` : null,
+                        c.crystal ? `${c.crystal} Crystal` : null,
+                        c.shard ? `${c.shard} Shard` : null,
+                        c.seeds ? `${c.seeds} Seed` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <button
+                      disabled={Boolean(alreadyBuilt) || !canAfford}
+                      onClick={() => props.onCraft(rec.id)}
+                      className={`cursor-pointer rounded px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
+                        alreadyBuilt
+                          ? 'cursor-default bg-[#1f365c] text-[#8fa9d1]'
+                          : canAfford
+                          ? 'bg-[#f5a623] text-[#08101f] hover:bg-[#e59718]'
+                          : 'cursor-not-allowed bg-[#1b2b4a] text-[#64748b]'
+                      }`}
+                    >
+                      {alreadyBuilt ? 'Built' : 'Craft'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </ModalShell>
     );
   }

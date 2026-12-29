@@ -1,4 +1,5 @@
 import { BIOME_PALETTES } from '../../data/species';
+import { isUniverseCleared } from '../conquest';
 import { hashString, mulberry32 } from '../rng';
 import {
   PlanetParameters,
@@ -115,13 +116,22 @@ export function createSpaceWorld(
 
   // Hostile Raider Interceptors
   const raiders: SpaceRaider[] = [];
-  const raiderCount = 5 + sector * 2;
+  const raiderCount = isUniverseCleared(galaxySeed) ? 0 : 10 + sector * 3;
   for (let i = 0; i < raiderCount; i++) {
     const ang = rand() * Math.PI * 2;
-    const dist = 620 + rand() * 1450;
+    const dist = 540 + rand() * 1450;
     const hx = Math.cos(ang) * dist;
     const hy = Math.sin(ang) * dist;
-    const hp = 36 + sector * 14;
+    const variant: SpaceRaider['variant'] =
+      i % 4 === 0 ? 'gunship' : i % 4 === 1 ? 'prism' : i % 4 === 2 ? 'scout' : 'raider';
+    const hp =
+      variant === 'gunship'
+        ? 95 + sector * 20
+        : variant === 'prism'
+        ? 62 + sector * 14
+        : variant === 'scout'
+        ? 30 + sector * 10
+        : 48 + sector * 14;
     raiders.push({
       id: `raider-s${sector}-${i}`,
       x: hx,
@@ -131,6 +141,7 @@ export function createSpaceWorld(
       homeX: hx,
       homeY: hy,
       angle: rand() * Math.PI * 2,
+      variant,
       hp,
       maxHp: hp,
       fireCooldown: 1 + rand() * 1.5,

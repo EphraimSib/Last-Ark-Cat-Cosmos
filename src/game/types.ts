@@ -1,4 +1,4 @@
-export type GameMode = 'TITLE' | 'SHIP' | 'SPACE' | 'PLANET';
+export type GameMode = 'TITLE' | 'SHIP' | 'SPACE' | 'PLANET' | 'LANDING' | 'TAKEOFF';
 
 export type ActiveModal =
   | null
@@ -382,6 +382,16 @@ export interface SpaceRaider {
   windup: number;
   hitFlash: number;
   state: 'patrol' | 'chase' | 'windup';
+  variant?: 'scout' | 'raider' | 'gunship' | 'prism';
+}
+
+export interface SpaceBlackHole {
+  x: number;
+  y: number;
+  coreRadius: number;
+  diskRadius: number;
+  pullRadius: number;
+  rotation: number;
 }
 
 export interface SpaceProjectile {
@@ -487,6 +497,8 @@ export interface GameSnapshot {
   boostEnergy: number;
   spaceKills: number;
   spaceMined: number;
+  landedOnPlanet: boolean;
+  transitionProgress: number;
   powerUsed: number;
   powerMax: number;
   powerOverdraw: boolean;

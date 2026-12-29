@@ -22,6 +22,7 @@ import {
 } from './render/renderer';
 import { renderSpaceScene } from './render/spaceRenderer';
 import { createSpaceWorld } from './space/spaceWorld';
+import { getShipUpgradeBonuses } from './shipUpgrades';
 import { clamp, lerp, mulberry32 } from './rng';
 import {
   clearGameData,
@@ -56,12 +57,16 @@ import {
   SpaceWorldState,
   Upgrades,
 } from './types';
-import { drawWorld, updateWorld } from './world';
+import { drawWorld, gear, getArchetypeLabel, getPlanetArchetype, OUTFITS, setAetherDroneSpeech, updateWorld } from './world';
+import { getWeaponById } from './weapons';
+import { getUniverseTheme } from './universe';
 import { sfx } from './music';
-import { drawFleet, updateFleet } from './fleet';
+import { currentShip, drawFleet, updateFleet } from './fleet';
 import { drawBounty, updateBounty } from './bounty';
+import { acceptWarCall, declineWarCall, getWarStateSnapshot, triggerIncomingWarCall, updateWarCalls } from './warCalls';
 import { speak } from './ai/online';
 import { drawExpansion, ExpansionHost, fireLaser, updateExpansion } from './expansion';
+import { stageHeight, stageWidth, toStagePoint } from './viewport';
 
 export class LastArkEngine {
   private canvas: HTMLCanvasElement;
@@ -155,9 +160,14 @@ export class LastArkEngine {
 
   // Space flight & combat state
   private space: SpaceWorldState | null = null;
+  private landedOnPlanet = false;
+  private transitionTimer = 0;
+  private transitionProgress = 0;
+  private landingDustPlayed = false;
   private mouseScreenX = 0;
   private mouseScreenY = 0;
   private mouseActive = false;
+  private lastTouchTime = 0;
   private pointerFiring = false;
   private fireButtonHeld = false;
   private boostButtonHeld = false;
@@ -303,6 +313,10 @@ export class LastArkEngine {
       },
     ];
     this.surface = null;
+    this.landedOnPlanet = false;
+    this.transitionTimer = 0;
+    this.transitionProgress = 0;
+    this.landingDustPlayed = false;
     this.particles = [];
     this.floatingTexts = [];
     this.activeModal = null;
@@ -364,6 +378,10 @@ export class LastArkEngine {
       this.cat.y = br.floorY;
       this.mode = 'SHIP';
       this.activeModal = null;
+      this.landedOnPlanet = false;
+      this.transitionTimer = 0;
+      this.transitionProgress = 0;
+      this.landingDustPlayed = false;
       this.lastSavedAt = saved.savedAt;
       this.saveExists = true;
       this.showToast(`Save restored. Welcome back, ${this.cat.name} missed you.`);
@@ -448,6 +466,24 @@ export class LastArkEngine {
   public setJoystick(x: number, y: number): void {
     this.joyX = x;
     this.joyY = y;
+    this.lastTouchTime = performance.now();
+    this.mouseActive = false;
+  }
+
+  public answerWarCall(): void {
+    acceptWarCall(this.host);
+    this.emitSnapshot();
+  }
+
+  public declineWarCall(): void {
+    declineWarCall();
+  }
+
+  public requestWarCall(): void {
+    if (this.mode !== 'SPACE') {
+      this.launchSpaceFlight();
+    }
+    triggerIncomingWarCall(this.host);
   }
 
   public setInteractHeld(held: boolean): void {
@@ -709,6 +745,8 @@ export class LastArkEngine {
         }
       }
       this.currentPlanetId = target.id;
+      this.landedOnPlanet = false;
+      this.surface = null;
       if (!this.codex.planetsVisited.includes(target.id)) {
         this.codex.planetsVisited.push(target.id);
       }
@@ -794,12 +832,14 @@ export class LastArkEngine {
   public firePlasmaCannon(): void {
     if (this.mode !== 'SPACE' || !this.space || this.activeModal) return;
     const sw = this.space;
-    if (sw.plasmaCooldown > 0 || sw.weaponEnergy < 26) {
+    const up = getShipUpgradeBonuses();
+    const shipMult = 1 + currentShip().fireBonus;
+    if (sw.plasmaCooldown > 0 || sw.weaponEnergy < up.plasmaCost) {
       return;
     }
-    sw.weaponEnergy -= 26;
-    sw.plasmaCooldown = 0.55;
-    const spd = 760;
+    sw.weaponEnergy -= up.plasmaCost;
+    sw.plasmaCooldown = 0.5;
+    const spd = 780;
     sw.projectiles.push({
       id: `pl-${Date.now()}-${Math.random()}`,
       x: sw.shipX + Math.cos(sw.shipAngle) * 28,
@@ -809,7 +849,7 @@ export class LastArkEngine {
       angle: sw.shipAngle,
       fromPlayer: true,
       kind: 'plasma',
-      damage: 42 + (this.upgrades.engineCapacity * 6),
+      damage: Math.round((42 + this.upgrades.engineCapacity * 6 + up.plasmaDmgBonus) * shipMult),
       life: 1.5,
       maxLife: 1.5,
     });
@@ -821,11 +861,13 @@ export class LastArkEngine {
   private fireTwinLasers(): void {
     if (!this.space) return;
     const sw = this.space;
-    const fireRate = Math.max(0.09, 0.16 - this.upgrades.engineCapacity * 0.015);
+    const up = getShipUpgradeBonuses();
+    const shipMult = 1 + currentShip().fireBonus;
+    const fireRate = Math.max(0.065, (0.16 - this.upgrades.engineCapacity * 0.015) * up.laserFireRateMult);
     if (sw.fireCooldown > 0 || sw.weaponEnergy < 3) return;
     sw.fireCooldown = fireRate;
-    sw.weaponEnergy = Math.max(0, sw.weaponEnergy - 3.2);
-    const spd = 920;
+    sw.weaponEnergy = Math.max(0, sw.weaponEnergy - 3.0);
+    const spd = 940;
     const perpX = -Math.sin(sw.shipAngle) * 16;
     const perpY = Math.cos(sw.shipAngle) * 16;
     for (const side of [-1, 1]) {
@@ -838,7 +880,7 @@ export class LastArkEngine {
         angle: sw.shipAngle,
         fromPlayer: true,
         kind: 'laser',
-        damage: 14,
+        damage: Math.round(14 * up.laserDmgMult * shipMult),
         life: 1.05,
         maxLife: 1.05,
       });
@@ -861,7 +903,60 @@ export class LastArkEngine {
     }
     const existingBeacons = this.beaconsByPlanet[planet.id] || [];
     this.surface = generatePlanetSurface(planet, existingBeacons);
-    this.playerX = this.surface.shipX + 55;
+    this.playerX = this.surface.shipX + 58;
+    this.playerY = getGroundYAt(this.surface, this.playerX);
+    this.playerFacing = 1;
+    this.landedOnPlanet = true;
+    this.transitionTimer = 0;
+    this.transitionProgress = 0;
+    this.landingDustPlayed = false;
+    this.camX = this.surface.shipX;
+    this.camY = getGroundYAt(this.surface, this.surface.shipX) - 210;
+    this.mode = 'LANDING';
+    this.activeModal = null;
+    this.sound.playWarp();
+    this.notifyQuest('land_planet', 1);
+    this.saveNow();
+    this.checkMilestones();
+    this.showToast(`Automatic landing initiated for ${planet.name}...`);
+    this.emitSnapshot();
+  }
+
+  public startTakeoff(): void {
+    this.sound.unlock();
+    if (this.hull <= 0) {
+      this.activeModal = 'GAME_OVER_DOCKED';
+      this.emitSnapshot();
+      return;
+    }
+    const planet = this.getCurrentPlanet();
+    if (!this.surface || this.surface.planet.id !== planet.id) {
+      const existingBeacons = this.beaconsByPlanet[planet.id] || [];
+      this.surface = generatePlanetSurface(planet, existingBeacons);
+    }
+    this.mode = 'TAKEOFF';
+    this.landedOnPlanet = false;
+    this.activeModal = null;
+    this.transitionTimer = 0;
+    this.transitionProgress = 0;
+    this.camX = this.surface.shipX;
+    this.camY = getGroundYAt(this.surface, this.surface.shipX) - 110;
+    this.sound.playAirlockHiss();
+    this.sound.playWarp();
+    this.triggerShake(5, 0.35);
+    this.showToast(`Vertical takeoff sequence engaged from ${planet.name}!`);
+    this.emitSnapshot();
+  }
+
+  public exitToPlanetSurface(): void {
+    if (!this.landedOnPlanet) return;
+    this.sound.unlock();
+    const planet = this.getCurrentPlanet();
+    if (!this.surface || this.surface.planet.id !== planet.id) {
+      const existingBeacons = this.beaconsByPlanet[planet.id] || [];
+      this.surface = generatePlanetSurface(planet, existingBeacons);
+    }
+    this.playerX = this.surface.shipX + 58;
     this.playerY = getGroundYAt(this.surface, this.playerX);
     this.playerFacing = 1;
     this.camX = this.playerX;
@@ -869,16 +964,17 @@ export class LastArkEngine {
     this.mode = 'PLANET';
     this.activeModal = null;
     this.sound.playAirlockHiss();
-    this.notifyQuest('land_planet', 1);
-    this.saveNow();
-    this.checkMilestones();
-    this.showToast(`Landed on ${planet.name}. Harvest nodes, scan aliens, or deploy a beacon.`);
+    this.showToast(`Stepped out onto ${planet.name}.`);
     this.emitSnapshot();
   }
 
   public returnToShip(): void {
+    const cameFromPlanet = this.mode === 'PLANET';
+    this.landedOnPlanet = cameFromPlanet;
     this.mode = 'SHIP';
-    this.surface = null;
+    if (!cameFromPlanet) {
+      this.surface = null;
+    }
     this.activeScanTarget = null;
     const bridge = this.rooms.find((r) => r.id === 'bridge') || this.rooms[0];
     const br = getRoomRect(bridge);
@@ -888,7 +984,11 @@ export class LastArkEngine {
     this.sound.playAirlockHiss();
     this.saveNow();
     this.checkMilestones();
-    this.showToast('Returned safely aboard Ark-7.');
+    this.showToast(
+      cameFromPlanet
+        ? 'Aboard Bridge (landed). Use the red EXIT button to step outside or Take Off to launch.'
+        : 'Returned safely aboard Ark-7.'
+    );
     this.emitSnapshot();
   }
 
@@ -1128,6 +1228,7 @@ export class LastArkEngine {
     this.emitSnapshot();
     const reply = await aether.respondToText(clean, this.buildAetherCtx());
     this.pushChat('aether', reply);
+    setAetherDroneSpeech(reply);
     speak(reply);
     this.sound.playScanChirp();
     this.emitSnapshot();
@@ -1146,8 +1247,36 @@ export class LastArkEngine {
   }
 
   private buildAetherCtx() {
+    const p = this.getCurrentPlanet();
+    const g = gear();
+    const wpn = getWeaponById(g.weapon);
+    const suit = OUTFITS[g.outfit] ?? OUTFITS[0];
+    const ship = currentShip();
+    const theme = getUniverseTheme(this.galaxySeed);
+    const war = getWarStateSnapshot();
+    const arch = getArchetypeLabel(getPlanetArchetype(p.id));
+    const spaceEnemies = this.space ? this.space.raiders.length : 0;
+    const unscannedHere = this.surface
+      ? this.surface.aliens.filter((a) => !a.scanned).length
+      : 0;
+    const warInfo = war.activeWar
+      ? `Active War Wave ${war.activeWar.wave}/${war.activeWar.maxWaves} (Allies ${war.alliesAlive}, Enemies ${war.enemiesRemaining})`
+      : war.incomingCall
+      ? `Incoming Ally War Call from ${war.incomingCall.caller}: ${war.incomingCall.title}`
+      : `No active war (${war.warsWon} won)`;
+
+    const liveTelemetry = [
+      `Mode: ${this.mode}${this.mode === 'SHIP' ? ` (${this.currentRoomId})` : ''}${this.landedOnPlanet ? ' [Landed]' : ''}`,
+      `Universe #${theme.number}: ${theme.name} (${theme.tagline})`,
+      `Current Planet: ${p.name} (${p.biome}, ${arch}) · ${p.scanned ? 'Scanned' : 'Unscanned'} · ${unscannedHere} unscanned creatures nearby`,
+      `Ship: ${ship.name} · Armor: ${suit.name} · Weapon: ${wpn.name} (Core Lv ${g.power})`,
+      `Space Hostiles: ${spaceEnemies} · Shield: ${this.space ? `${Math.round(this.space.shield)}/${this.space.maxShield}` : 'N/A'}`,
+      `War Status: ${warInfo}`,
+      `Codex: ${this.codex.planetsVisited.length} planets visited, ${this.codex.speciesScanned.length} species scanned`,
+    ].join(' | ');
+
     return {
-      planet: this.getCurrentPlanet(),
+      planet: p,
       oxygen: this.oxygen,
       maxOxygen: this.maxOxygen,
       hull: this.hull,
@@ -1160,6 +1289,7 @@ export class LastArkEngine {
       rooms: this.rooms,
       cat: this.cat,
       events: this.eventState,
+      liveTelemetry,
     };
   }
 
@@ -1335,6 +1465,7 @@ export class LastArkEngine {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.resize);
+    window.addEventListener('orientationchange', this.resize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
@@ -1345,8 +1476,12 @@ export class LastArkEngine {
   }
 
   private handleMouseMove = (e: MouseEvent): void => {
-    this.mouseScreenX = e.clientX;
-    this.mouseScreenY = e.clientY;
+    // Ignore synthetic mouse events on touch devices or right after joystick/touch input
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    if (performance.now() - this.lastTouchTime < 800) return;
+    const pt = toStagePoint(e.clientX, e.clientY);
+    this.mouseScreenX = pt.x;
+    this.mouseScreenY = pt.y;
     this.mouseActive = true;
   };
 
@@ -1386,6 +1521,8 @@ export class LastArkEngine {
     }
     this.keys.add(k);
 
+    if (this.mode === 'LANDING' || this.mode === 'TAKEOFF') return;
+
     if (k === ' ' && this.mode === 'SPACE') {
       this.fireTwinLasers();
     } else if (k === 'q' && this.mode === 'SPACE') {
@@ -1393,8 +1530,10 @@ export class LastArkEngine {
     } else if (k === 'g') {
       this.fireLaser();
     } else if (k === 'f') {
-      if (this.mode === 'SHIP') this.launchSpaceFlight();
-      else if (this.mode === 'SPACE') this.returnToShip();
+      if (this.mode === 'SHIP') {
+        if (this.landedOnPlanet) this.startTakeoff();
+        else this.launchSpaceFlight();
+      } else if (this.mode === 'SPACE') this.returnToShip();
     } else if (k === 'e' || (k === ' ' && this.mode !== 'SPACE')) {
       this.interactHeld = true;
       this.triggerInteract();
@@ -1435,8 +1574,8 @@ export class LastArkEngine {
 
   private resize = (): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = stageWidth();
+    const h = stageHeight();
     this.canvas.width = Math.floor(w * dpr);
     this.canvas.height = Math.floor(h * dpr);
     this.canvas.style.width = `${w}px`;
@@ -1576,7 +1715,11 @@ export class LastArkEngine {
       return;
     }
 
-    if (this.mode === 'SHIP') {
+    if (this.mode === 'LANDING') {
+      this.updateLanding(dt);
+    } else if (this.mode === 'TAKEOFF') {
+      this.updateTakeoff(dt);
+    } else if (this.mode === 'SHIP') {
       this.updateShip(dt);
     } else if (this.mode === 'SPACE') {
       this.updateSpace(dt);
@@ -1585,10 +1728,120 @@ export class LastArkEngine {
     }
     updateExpansion(this.host, dt);
     updateBounty(this.host, dt);
+    updateWarCalls(this.host, dt);
     updateFleet(this.host, dt);
     updateWorld(this.host, dt);
 
     this.updateParticles(dt);
+  }
+
+  private updateLanding(dt: number): void {
+    if (!this.surface) {
+      this.mode = 'PLANET';
+      return;
+    }
+    const dur = 3.2;
+    this.transitionTimer += dt;
+    const p = clamp(this.transitionTimer / dur, 0, 1);
+    this.transitionProgress = p;
+    const sy = getGroundYAt(this.surface, this.surface.shipX);
+
+    const descendT = clamp(p / 0.78, 0, 1);
+    const eased = 1 - Math.pow(1 - descendT, 3);
+    const shipOffsetY = lerp(-560, 0, eased);
+    this.camX = this.surface.shipX;
+    this.camY = lerp(sy - 300, sy - 135, eased);
+
+    if (descendT < 0.99 && Math.random() < 0.75) {
+      this.spawnParticles(
+        this.surface.shipX + (Math.random() - 0.5) * 44,
+        sy + shipOffsetY + 10,
+        p < 0.45 ? '#f97316' : '#fef08a',
+        2
+      );
+    }
+
+    if (descendT >= 0.98 && !this.landingDustPlayed) {
+      this.landingDustPlayed = true;
+      this.triggerShake(7, 0.28);
+      this.sound.playExplosion(false);
+      this.sound.playAirlockHiss();
+      for (let i = 0; i < 24; i++) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        this.particles.push({
+          x: this.surface.shipX + dir * (14 + Math.random() * 28),
+          y: sy - 4,
+          vx: dir * (70 + Math.random() * 140),
+          vy: -20 - Math.random() * 65,
+          life: 0.7 + Math.random() * 0.4,
+          maxLife: 1.1,
+          color: '#cbd5e1',
+          size: 4 + Math.random() * 6,
+        });
+      }
+    }
+
+    if (p >= 1) {
+      this.mode = 'PLANET';
+      this.playerX = this.surface.shipX + 58;
+      this.playerY = getGroundYAt(this.surface, this.playerX);
+      this.showToast(`Touchdown confirmed on ${this.surface.planet.name}!`);
+      this.emitSnapshot();
+    }
+  }
+
+  private updateTakeoff(dt: number): void {
+    if (!this.surface) {
+      this.launchSpaceFlight();
+      return;
+    }
+    const dur = 2.8;
+    this.transitionTimer += dt;
+    const p = clamp(this.transitionTimer / dur, 0, 1);
+    this.transitionProgress = p;
+    const sy = getGroundYAt(this.surface, this.surface.shipX);
+
+    const launchT = clamp((p - 0.16) / 0.84, 0, 1);
+    const eased = launchT * launchT * launchT;
+    const shipOffsetY = lerp(0, -680, eased);
+    this.camX = this.surface.shipX;
+    this.camY = sy - 120 + shipOffsetY * 0.55;
+
+    if (p > 0.08) {
+      this.triggerShake(p < 0.5 ? 4.5 : 2.5, 0.08);
+      if (Math.random() < 0.9) {
+        this.spawnParticles(
+          this.surface.shipX + (Math.random() - 0.5) * 56,
+          sy + shipOffsetY + 12,
+          Math.random() < 0.5 ? '#f97316' : '#fef08a',
+          2
+        );
+      }
+      if (launchT < 0.45 && Math.random() < 0.9) {
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        this.particles.push({
+          x: this.surface.shipX + dir * (16 + Math.random() * 34),
+          y: sy - 2,
+          vx: dir * (65 + Math.random() * 140),
+          vy: -18 - Math.random() * 55,
+          life: 0.9,
+          maxLife: 0.9,
+          color: '#e2e8f0',
+          size: 5 + Math.random() * 8,
+        });
+      }
+    }
+
+    if (p >= 1) {
+      const sw = this.ensureSpaceWorld(this.getCurrentPlanet().sector);
+      this.mode = 'SPACE';
+      this.surface = null;
+      this.camX = sw.shipX;
+      this.camY = sw.shipY;
+      this.sound.playWarp();
+      this.showToast(`Liftoff complete — now in orbit in Sector ${sw.sector}!`);
+      this.emitSnapshot();
+    }
   }
 
   private updateSpace(dt: number): void {
@@ -1600,11 +1853,12 @@ export class LastArkEngine {
     sw.shipHitFlash = Math.max(0, sw.shipHitFlash - dt);
     this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 10);
 
-    // Recharge weapon & shield capacitors
+    // Recharge weapon & shield capacitors (with Docking Station upgrades)
+    const shipUp = getShipUpgradeBonuses();
     sw.weaponEnergy = Math.min(sw.maxWeaponEnergy, sw.weaponEnergy + dt * 28);
     sw.shieldRegenDelay = Math.max(0, sw.shieldRegenDelay - dt);
     if (sw.shieldRegenDelay <= 0) {
-      sw.shield = Math.min(sw.maxShield, sw.shield + dt * 9);
+      sw.shield = Math.min(sw.maxShield, sw.shield + dt * (9 + shipUp.shieldRegenBonus));
     }
 
     // Afterburner boost
@@ -1616,7 +1870,7 @@ export class LastArkEngine {
     if (wantBoost) {
       sw.boostEnergy = Math.max(0, sw.boostEnergy - dt * 36);
     } else {
-      sw.boostEnergy = Math.min(100, sw.boostEnergy + dt * 24);
+      sw.boostEnergy = Math.min(100, sw.boostEnergy + dt * (24 + shipUp.boostRegenBonus));
     }
 
     // Flight acceleration & smooth drag
@@ -1646,13 +1900,17 @@ export class LastArkEngine {
       sw.shipVy *= 0.4;
     }
 
-    // Aiming: mouse cursor on desktop when active, else movement heading
-    if (this.mouseActive && !this.joyX && !this.joyY) {
-      const worldMouseX = this.mouseScreenX - window.innerWidth / 2 + this.camX;
-      const worldMouseY = this.mouseScreenY - window.innerHeight / 2 + this.camY;
+    // Aiming: steer smoothly toward active joystick/WASD heading; never snap back to stale touch coords
+    if (Math.hypot(mx, my) > 0.12) {
+      const targetAngle = Math.atan2(my, mx);
+      let diff = targetAngle - sw.shipAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      sw.shipAngle += diff * Math.min(1, dt * 14);
+    } else if (this.mouseActive && !window.matchMedia('(pointer: coarse)').matches && performance.now() - this.lastTouchTime > 800) {
+      const worldMouseX = this.mouseScreenX - stageWidth() / 2 + this.camX;
+      const worldMouseY = this.mouseScreenY - stageHeight() / 2 + this.camY;
       sw.shipAngle = Math.atan2(worldMouseY - sw.shipY, worldMouseX - sw.shipX);
-    } else if (Math.abs(mx) > 0.1 || Math.abs(my) > 0.1) {
-      sw.shipAngle = Math.atan2(my, mx);
     }
 
     // Weapons fire
@@ -1844,7 +2102,10 @@ export class LastArkEngine {
           sw.projectiles.splice(i, 1);
           sw.shipHitFlash = 0.35;
           sw.shieldRegenDelay = 3.2;
-          const mitigated = Math.max(3, Math.round(pr.damage * (1 - (this.upgrades.hullPlating - 1) * 0.18)));
+          const mitigated = Math.max(
+            2,
+            Math.round(pr.damage * (1 - (this.upgrades.hullPlating - 1) * 0.18) * shipUp.hullDmgTakenMult)
+          );
           if (sw.shield >= mitigated) {
             sw.shield -= mitigated;
             this.sound.playShieldHit();
@@ -1867,26 +2128,28 @@ export class LastArkEngine {
       }
     }
 
-    // Update magnetic salvage pickups
+    // Update magnetic salvage pickups (upgradable tractor range & bonus loot)
+    const magnetRange = Math.max(170, shipUp.pickupRange + 85);
     for (let i = sw.pickups.length - 1; i >= 0; i--) {
       const pk = sw.pickups[i];
       pk.life -= dt;
       pk.vx *= Math.exp(-dt * 2);
       pk.vy *= Math.exp(-dt * 2);
       const d = Math.hypot(sw.shipX - pk.x, sw.shipY - pk.y);
-      if (d < 170) {
-        pk.vx += ((sw.shipX - pk.x) / Math.max(1, d)) * 680 * dt;
-        pk.vy += ((sw.shipY - pk.y) / Math.max(1, d)) * 680 * dt;
+      if (d < magnetRange) {
+        pk.vx += ((sw.shipX - pk.x) / Math.max(1, d)) * 720 * dt;
+        pk.vy += ((sw.shipY - pk.y) / Math.max(1, d)) * 720 * dt;
       }
       pk.x += pk.vx * dt;
       pk.y += pk.vy * dt;
-      if (d < 30) {
+      if (d < 34) {
+        const amt = pk.amount + (pk.kind === 'fuel' ? 0 : shipUp.lootBonus);
         if (pk.kind === 'fuel') {
-          this.fuel = Math.min(this.maxFuel, this.fuel + pk.amount);
-          this.spawnText(pk.x, pk.y - 12, `+${pk.amount} FUEL`, '#34d399');
+          this.fuel = Math.min(this.maxFuel, this.fuel + amt);
+          this.spawnText(pk.x, pk.y - 12, `+${amt} FUEL`, '#34d399');
         } else {
-          this.resources[pk.kind] += pk.amount;
-          this.spawnText(pk.x, pk.y - 12, `+${pk.amount} ${pk.kind.toUpperCase()}`, '#fcd34d');
+          this.resources[pk.kind] += amt;
+          this.spawnText(pk.x, pk.y - 12, `+${amt} ${pk.kind.toUpperCase()}`, '#fcd34d');
         }
         this.sound.playPickup();
         sw.pickups.splice(i, 1);
@@ -2030,7 +2293,7 @@ export class LastArkEngine {
     // Camera follows player smoothly
     this.camX = lerp(this.camX, this.playerX, Math.min(1, dt * 5));
     this.camY = lerp(this.camY, this.playerY - 60, Math.min(1, dt * 5));
-    const vw = window.innerWidth;
+    const vw = stageWidth();
     this.zoom = vw < 640 ? 0.72 : vw < 1024 ? 0.88 : 1.04;
 
     // Context interact label
@@ -2194,24 +2457,6 @@ export class LastArkEngine {
       return;
     }
 
-    // Tier-2 beacon auto-defense against territorial creatures
-    for (const b of s.beacons) {
-      b.fireCooldown = Math.max(0, b.fireCooldown - dt);
-      if (b.tier === 2 && b.fireCooldown <= 0) {
-        const threat = s.aliens.find(
-          (a) => a.behavior === 'territorial' && Math.abs(a.x - b.x) < 190
-        );
-        if (threat) {
-          threat.x += Math.sign(threat.x - b.x || 1) * 75;
-          threat.state = 'FLEE';
-          threat.stateTimer = 2;
-          b.fireCooldown = 1.6;
-          this.spawnParticles(threat.x, getGroundYAt(s, threat.x) - 18, '#34d399', 8);
-          this.spawnText(threat.x, getGroundYAt(s, threat.x) - 42, 'REPELLED', '#34d399');
-        }
-      }
-    }
-
     // Alien AI state machine
     this.activeScanTarget = null;
     for (const a of s.aliens) {
@@ -2238,46 +2483,21 @@ export class LastArkEngine {
           a.vx = (Math.random() - 0.5) * 42;
         }
       } else {
-        // Territorial with clear windup telegraph
-        const inTerritory = Math.abs(this.playerX - a.homeX) < 185;
-        if (a.state === 'WINDUP') {
+        // Non-hostile proximity-detecting species: notices & faces the player when near
+        if (dist < 160) {
+          a.state = 'INSPECT';
           a.vx = 0;
-          if (a.stateTimer <= 0) {
-            a.state = 'CHASE';
-            a.stateTimer = 1.0;
-          }
-        } else if (a.state === 'CHASE') {
-          a.vx = Math.sign(this.playerX - a.x) * 155;
-          if (dist < 38 && a.attackCooldown <= 0) {
-            a.attackCooldown = 1.6;
-            const dmg = Math.max(4, Math.round(10 * (1 - (this.upgrades.hullPlating - 1) * 0.2)));
-            this.hull = Math.max(0, this.hull - dmg);
-            this.oxygen = Math.max(0, this.oxygen - 6);
-            this.playerHitFlash = 0.25;
-            this.triggerShake(7, 0.2);
-            this.hitstopTimer = 0.045;
-            this.sound.playDamage();
-            this.spawnText(this.playerX, this.playerY - 62, `-${dmg} HULL`, '#ef4444');
-            if (this.hull <= 0) {
-              this.activeModal = 'GAME_OVER_DOCKED';
-              this.mode = 'SHIP';
-              this.surface = null;
-              this.emitSnapshot();
-              return;
-            }
-          }
-          if (a.stateTimer <= 0 || !inTerritory) {
-            a.state = 'ROAM';
-            a.stateTimer = 1.2;
-          }
-        } else if (inTerritory && dist < 130 && !this.inSafeZone) {
-          a.state = 'WINDUP';
-          a.stateTimer = 0.65;
           a.facing = this.playerX >= a.x ? 1 : -1;
-        } else if (a.stateTimer <= 0) {
-          a.stateTimer = 2 + Math.random() * 2;
-          const backHome = Math.abs(a.x - a.homeX) > 120;
-          a.vx = backHome ? Math.sign(a.homeX - a.x) * 55 : (Math.random() - 0.5) * 40;
+        } else {
+          if (a.state === 'INSPECT') {
+            a.state = 'ROAM';
+            a.stateTimer = 1.4;
+          }
+          if (a.stateTimer <= 0) {
+            a.stateTimer = 2 + Math.random() * 2;
+            const backHome = Math.abs(a.x - a.homeX) > 120;
+            a.vx = backHome ? Math.sign(a.homeX - a.x) * 55 : (Math.random() - 0.5) * 40;
+          }
         }
       }
 
@@ -2296,7 +2516,7 @@ export class LastArkEngine {
     // Camera
     this.camX = lerp(this.camX, this.playerX, Math.min(1, dt * 6));
     this.camY = lerp(this.camY, this.playerY - 120, Math.min(1, dt * 5));
-    const vw = window.innerWidth;
+    const vw = stageWidth();
     this.zoom = vw < 640 ? 0.78 : 1;
 
     // Context interact label
@@ -2382,8 +2602,8 @@ export class LastArkEngine {
   }
 
   private renderScene(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const w = stageWidth();
+    const h = stageHeight();
     const shakeX =
       this.shakeTime > 0 ? (Math.random() - 0.5) * this.shakeIntensity * 2 : 0;
     const shakeY =
@@ -2404,6 +2624,66 @@ export class LastArkEngine {
         floatingTexts: this.floatingTexts,
         aimAngle: this.space.shipAngle,
         muzzleFlash: this.muzzleFlash,
+      });
+      return;
+    }
+
+    if ((this.mode === 'LANDING' || this.mode === 'TAKEOFF') && this.surface) {
+      const p = this.transitionProgress;
+      let shipOffsetY = 0;
+      let shipThrust = 0;
+      let legDeploy = 1;
+      let rampDeploy = 0;
+      let entryHeat = 0;
+      let skyDim = 0;
+
+      if (this.mode === 'LANDING') {
+        const descendT = clamp(p / 0.78, 0, 1);
+        const eased = 1 - Math.pow(1 - descendT, 3);
+        shipOffsetY = lerp(-560, 0, eased);
+        shipThrust = descendT < 0.98 ? 1.05 - descendT * 0.35 : 0;
+        legDeploy = clamp((descendT - 0.55) / 0.35, 0, 1);
+        rampDeploy = clamp((p - 0.8) / 0.2, 0, 1);
+        entryHeat = p < 0.48 ? 1 - p / 0.48 : 0;
+        skyDim = clamp(1 - p / 0.55, 0, 1) * 0.75;
+      } else {
+        const launchT = clamp((p - 0.16) / 0.84, 0, 1);
+        const eased = launchT * launchT * launchT;
+        shipOffsetY = lerp(0, -680, eased);
+        shipThrust = p > 0.06 ? Math.min(1.45, 0.55 + p * 1.1) : 0;
+        rampDeploy = clamp(1 - p / 0.16, 0, 1);
+        legDeploy = clamp(1 - launchT / 0.35, 0, 1);
+        skyDim = clamp((p - 0.25) / 0.72, 0, 1);
+      }
+
+      renderPlanetScene({
+        ctx: this.ctx,
+        width: w,
+        height: h,
+        time: this.elapsedTime,
+        camX: this.camX,
+        camY: this.camY,
+        zoom: this.zoom,
+        shakeX,
+        shakeY,
+        surface: this.surface,
+        shipOffsetY,
+        shipThrust,
+        legDeploy,
+        rampDeploy,
+        entryHeat,
+        hidePlayer: true,
+        skyDim,
+        playerX: this.playerX,
+        playerY: this.playerY,
+        playerFacing: this.playerFacing,
+        playerWalkPhase: this.playerWalkPhase,
+        playerHitFlash: this.playerHitFlash,
+        cat: this.cat,
+        inSafeZone: false,
+        scanTarget: null,
+        particles: this.particles,
+        floatingTexts: this.floatingTexts,
       });
       return;
     }
@@ -2494,6 +2774,8 @@ export class LastArkEngine {
       boostEnergy: Math.round(this.space ? this.space.boostEnergy : 100),
       spaceKills: this.space ? this.space.scoreKills : 0,
       spaceMined: this.space ? this.space.asteroidsMined : 0,
+      landedOnPlanet: this.landedOnPlanet,
+      transitionProgress: this.transitionProgress,
       powerUsed,
       powerMax,
       powerOverdraw: powerUsed > powerMax,
@@ -2550,6 +2832,7 @@ export class LastArkEngine {
   public dispose(): void {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.resize);
+    window.removeEventListener('orientationchange', this.resize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);

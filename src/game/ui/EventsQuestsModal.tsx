@@ -20,25 +20,25 @@ export function EventsQuestsModal({
 
   return (
     <div className="ui-modal fixed inset-0 z-30 flex items-center justify-center bg-[#060c18]/80 p-3 safe-top safe-bottom">
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-[#3b5d99] bg-[#0b172e] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#254173] px-4 py-3">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#eef4fc]">
+      <div className="flex max-h-[88%] min-h-0 w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-[#3b5d99] bg-[#0b172e] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#254173] px-4 py-3">
+          <div className="min-w-0 pr-2">
+            <h2 className="font-display truncate text-lg font-bold text-[#eef4fc]">
               Comms, Anomalies &amp; Quests
             </h2>
-            <p className="text-xs text-[#8fa9d1]">
+            <p className="truncate text-xs text-[#8fa9d1]">
               Distress calls, deep-space encounters, and multi-stage missions
             </p>
           </div>
           <button
             onClick={onClose}
-            className="cursor-pointer rounded border border-[#2f518f] p-1.5 text-[#c9d7ee] hover:bg-[#192f57]"
+            className="shrink-0 cursor-pointer rounded border border-[#2f518f] p-1.5 text-[#c9d7ee] hover:bg-[#192f57]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="game-scroll flex-1 space-y-5 p-4">
+        <div className="game-scroll min-h-0 flex-1 space-y-5 p-4">
           {/* Active Space Anomaly / Distress Call */}
           <section>
             <div className="mb-2 flex items-center justify-between">

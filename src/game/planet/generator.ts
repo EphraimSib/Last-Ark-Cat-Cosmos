@@ -150,10 +150,26 @@ export function generatePlanetSurface(
     });
   }
 
-  // Flora nodes
+  // Determine archetype: empty moons have 0 creatures and extra crystals; wildlife worlds teem with species
+  const idHash = [...planet.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const archetype =
+    planet.id === 's1-p1'
+      ? 'wildlife'
+      : idHash % 10 === 0 || idHash % 10 === 5
+      ? 'empty'
+      : idHash % 10 === 1 || idHash % 10 === 6
+      ? 'arena'
+      : idHash % 10 === 2 || idHash % 10 === 7
+      ? 'wildlife'
+      : idHash % 10 === 3 || idHash % 10 === 8
+      ? 'town'
+      : 'city';
+
+  // Flora nodes (sparse on empty moons, lush on wildlife worlds)
   const flora: FloraNode[] = [];
-  for (let i = 0; i < 30; i++) {
-    const x = 440 + i * 245 + (rand() * 90 - 45);
+  const floraCount = archetype === 'empty' ? 6 : archetype === 'wildlife' ? 34 : 22;
+  for (let i = 0; i < floraCount; i++) {
+    const x = 440 + i * (archetype === 'empty' ? 1100 : 220) + (rand() * 90 - 45);
     if (x > width - 120) continue;
     flora.push({
       id: `flora-${planet.id}-${i}`,
@@ -161,17 +177,25 @@ export function generatePlanetSurface(
       x,
       charges: 2,
       color: palette.floraColor,
-      height: 36 + rand() * 30,
+      height: 36 + rand() * 34,
     });
   }
 
-  // Aliens with state machine AI
+  // Aliens with state machine AI (empty worlds have ZERO species/enemies)
   const speciesPool = getSpeciesForBiome(planet.biome);
   const aliens: AlienEntity[] = [];
-  const alienCount = 18;
+  const alienCount =
+    archetype === 'empty'
+      ? 0
+      : archetype === 'wildlife'
+      ? 22
+      : archetype === 'arena'
+      ? 6
+      : 12;
   for (let i = 0; i < alienCount; i++) {
     const sp = i === 0 ? speciesPool[0] : speciesPool[Math.floor(rand() * speciesPool.length)];
-    const x = 680 + i * 380 + (rand() * 120 - 60);
+    const stepX = Math.max(240, Math.floor((width - 900) / Math.max(1, alienCount)));
+    const x = 680 + i * stepX + (rand() * 120 - 60);
     if (x > width - 140) continue;
     const isTerritorial = sp.behavior === 'territorial';
     aliens.push({

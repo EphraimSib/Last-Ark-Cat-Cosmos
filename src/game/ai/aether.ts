@@ -30,6 +30,7 @@ export interface AetherContext {
   rooms: RoomInstance[];
   cat: CatState;
   events: EventState;
+  liveTelemetry?: string;
 }
 
 class AetherEngine {
@@ -116,7 +117,16 @@ class AetherEngine {
 
     if (clean.length > 0) {
       try {
-        const sys = `You are AETHER, concise onboard AI of starship Ark-7. Current planet: ${this.generatePlanetBriefing(ctx.planet)}. Hull ${ctx.hull}/${ctx.maxHull}, O2 ${ctx.oxygen}/${ctx.maxOxygen}, Fuel ${ctx.fuel}/${ctx.maxFuel}, Cat ${ctx.cat.name} (${ctx.cat.state}, ${ctx.cat.happiness}%).`;
+        const sys = `You are AETHER, the flying security & auto-scan AI drone of starship Ark-7. You are fully aware of EVERYTHING happening right now. Live full-ship & universe telemetry:
+${ctx.liveTelemetry || ''}
+Planet briefing: ${this.generatePlanetBriefing(ctx.planet)}
+Resources: Ore ${ctx.resources.ore}, Crystal ${ctx.resources.crystal}, Shard ${ctx.resources.shard}, Seeds ${ctx.resources.seeds}.
+Vitals: Hull ${Math.round(ctx.hull)}/${ctx.maxHull}, O2 ${Math.round(ctx.oxygen)}/${ctx.maxOxygen}, Fuel ${Math.round(ctx.fuel)}/${ctx.maxFuel}, Power ${ctx.powerUsed}/${ctx.powerMax}.
+Cat ${ctx.cat.name}: ${ctx.cat.state}, ${Math.round(ctx.cat.happiness)}% happiness.
+Rooms unlocked: ${ctx.rooms.filter((r) => r.unlocked).map((r) => r.id).join(', ')}.
+Active quests: ${ctx.events.quests.filter((x) => x.status !== 'completed').map((m) => m.title).join(', ')}.
+Active anomaly: ${ctx.events.activeEvent ? ctx.events.activeEvent.title : 'none'}.
+Answer accurately using this real live data. Remember: YOU scan creatures automatically when the captain walks near them, and you switch into Attack Form when defending.`;
         const online = await askOnline(sys, clean);
         if (online) return online;
       } catch {
@@ -170,6 +180,11 @@ class AetherEngine {
     }
     if (q.includes('help') || q.includes('how') || q.includes('control')) {
       return loreData.aetherLines.helpLines[0];
+    }
+    if (q.includes('war') || q.includes('ally') || q.includes('fleet') || q.includes('enemy') || q.includes('universe') || q.includes('weapon') || q.includes('suit') || q.includes('armor') || q.includes('where') || q.includes('status')) {
+      return ctx.liveTelemetry
+        ? `Live Scan Report: ${ctx.liveTelemetry}`
+        : `All systems online. ${this.generatePlanetBriefing(ctx.planet)}`;
     }
 
     const fallbacks = loreData.aetherLines.fallback;

@@ -7,6 +7,11 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0b1528" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="screen-orientation" content="landscape" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link
       rel="icon"
       type="image/gif"
@@ -37,9 +42,94 @@
   </head>
   <body class="bg-[#0b1528] text-[#eef4fc] overflow-hidden select-none">
     <div id="root"></div>
-    <div id="splash"><img src="/icon.png" alt="" width="128" height="128" /><p>Loading…</p></div>
+    <div id="splash">
+      <div class="splash-card">
+        <img src="/icon.png" alt="Last Ark: Cat & Cosmos" width="112" height="112" />
+        <div class="splash-meta">
+          <div class="splash-title">Last Ark: Cat &amp; Cosmos</div>
+          <div class="splash-sub">v1.0.7 · Launching Systems…</div>
+          <div class="splash-bar"><span></span></div>
+        </div>
+      </div>
+    </div>
     <style>
-      #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #08101f; animation: splash-out .4s 2s forwards; }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 45%, #122549 0%, #08101f 62%, #040812 100%);
+        animation: splash-out .4s 2s forwards;
+      }
+      @media (orientation: portrait) {
+        #splash {
+          inset: auto;
+          top: 0;
+          left: 0;
+          width: 100vh;
+          width: 100dvh;
+          height: 100vw;
+          height: 100dvw;
+          transform-origin: top left;
+          transform: rotate(90deg) translateY(-100%);
+        }
+      }
+      .splash-card {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 18px 26px;
+        border-radius: 14px;
+        border: 1px solid rgba(96, 165, 250, 0.35);
+        background: rgba(8, 16, 31, 0.72);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      }
+      .splash-card img {
+        border-radius: 10px;
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        box-shadow: 0 0 22px rgba(56, 189, 248, 0.25);
+        flex-shrink: 0;
+      }
+      .splash-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 190px;
+      }
+      .splash-title {
+        font-family: "Archivo", system-ui, sans-serif;
+        font-size: 20px;
+        font-weight: 800;
+        color: #eef4fc;
+        letter-spacing: -0.01em;
+      }
+      .splash-sub {
+        font-family: "IBM Plex Mono", ui-monospace, monospace;
+        font-size: 11px;
+        color: #93c5fd;
+      }
+      .splash-bar {
+        width: 100%;
+        height: 5px;
+        border-radius: 99px;
+        background: rgba(30, 58, 107, 0.7);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .splash-bar span {
+        display: block;
+        height: 100%;
+        width: 45%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #38bdf8, #34d399);
+        animation: splash-load 1.8s ease-out forwards;
+      }
+      @keyframes splash-load {
+        from { width: 12%; }
+        to { width: 100%; }
+      }
       @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
     </style>
     <script type="module" src="/src/main.tsx"></script>

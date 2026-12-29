@@ -1,4 +1,7 @@
 import { drawHull } from '../fleet';
+import { blackHoleForSpace } from '../expansion';
+import { drawAllies } from '../warCalls';
+import { drawEnemyShip2D } from './artwork2d';
 import { FloatingText, Particle } from './renderer';
 import {
   SpaceAnomalyBuoy,
@@ -187,55 +190,52 @@ function drawAsteroid(ctx: CanvasRenderingContext2D, a: SpaceAsteroid): void {
 }
 
 function drawRaider(ctx: CanvasRenderingContext2D, r: SpaceRaider, time: number): void {
+  const isBoss = r.id.startsWith('warlord');
+  // Unmistakable crimson hostile aura & target brackets
   ctx.save();
   ctx.translate(r.x, r.y);
-  ctx.rotate(r.angle);
-
-  // Engine glow
-  ctx.fillStyle = `rgba(249, 115, 22, ${0.65 + Math.sin(time * 20) * 0.25})`;
+  const bSize = isBoss ? 44 : 26;
+  const pulse = 0.65 + 0.35 * Math.sin(time * 8 + r.homeX);
+  const aura = ctx.createRadialGradient(0, 0, bSize * 0.2, 0, 0, bSize * 1.1);
+  aura.addColorStop(0, `rgba(244, 63, 94, ${isBoss ? 0.28 : 0.16})`);
+  aura.addColorStop(1, 'rgba(244, 63, 94, 0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.moveTo(-16, -4);
-  ctx.lineTo(-27 - Math.random() * 6, 0);
-  ctx.lineTo(-16, 4);
-  ctx.closePath();
+  ctx.arc(0, 0, bSize * 1.1, 0, Math.PI * 2);
   ctx.fill();
 
-  // Angular pirate interceptor hull
-  ctx.fillStyle = r.hitFlash > 0 ? '#fecaca' : '#2c1f2e';
-  ctx.strokeStyle = r.state === 'windup' ? '#fef08a' : '#ef4444';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(20, 0);
-  ctx.lineTo(-10, -16);
-  ctx.lineTo(-17, -9);
-  ctx.lineTo(-13, 0);
-  ctx.lineTo(-17, 9);
-  ctx.lineTo(-10, 16);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Cockpit slit
-  ctx.fillStyle = r.state === 'windup' ? '#fef08a' : '#f97316';
-  ctx.fillRect(0, -3, 9, 6);
-
+  ctx.strokeStyle = `rgba(244, 63, 94, ${pulse})`;
+  ctx.lineWidth = isBoss ? 2.2 : 1.4;
+  const corner = 7;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * bSize, sy * (bSize - corner));
+      ctx.lineTo(sx * bSize, sy * bSize);
+      ctx.lineTo(sx * (bSize - corner), sy * bSize);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 
-  // Windup charge halo
-  if (r.state === 'windup') {
-    ctx.strokeStyle = `rgba(254, 240, 138, ${0.6 + Math.sin(time * 24) * 0.35})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(r.x, r.y, 26, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  drawEnemyShip2D(ctx, r, time);
 
-  // Health bar
-  const bw = 34;
-  ctx.fillStyle = 'rgba(8,16,31,0.8)';
-  ctx.fillRect(r.x - bw / 2, r.y - 26, bw, 4);
-  ctx.fillStyle = '#ef4444';
-  ctx.fillRect(r.x - bw / 2, r.y - 26, bw * Math.max(0, r.hp / r.maxHp), 4);
+  // Enemy class tag / boss label
+  ctx.save();
+  ctx.font = '700 8px "IBM Plex Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = isBoss ? '#fecdd3' : '#fb7185';
+  const label = isBoss
+    ? 'DREADNOUGHT'
+    : r.variant === 'gunship'
+    ? 'ENEMY GUNSHIP'
+    : r.variant === 'prism'
+    ? 'ENEMY INTERCEPTOR'
+    : r.variant === 'scout'
+    ? 'ENEMY SCOUT'
+    : 'ENEMY RAIDER';
+  ctx.fillText(label, r.x, r.y - (isBoss ? 48 : 31));
+  ctx.restore();
 }
 
 function drawBuoy(ctx: CanvasRenderingContext2D, b: SpaceAnomalyBuoy, time: number): void {
@@ -288,27 +288,7 @@ function drawArkShip(
   ctx.rotate(space.shipAngle);
   ctx.scale(1.45, 1.45);
 
-  const speed = Math.hypot(space.shipVx, space.shipVy);
-  const thrustLen =
-    (space.boosting ? 46 : 16 + Math.min(20, speed * 0.06)) +
-    Math.sin(time * 32) * 4;
-
-  // Twin cobalt ion thruster plumes
-  for (const offsetY of [-9, 9]) {
-    const grad = ctx.createLinearGradient(-18, offsetY, -18 - thrustLen, offsetY);
-    grad.addColorStop(0, space.boosting ? '#fef08a' : '#7dd3fc');
-    grad.addColorStop(0.5, space.boosting ? '#f5a623' : '#3b82f6');
-    grad.addColorStop(1, 'rgba(59,130,246,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(-17, offsetY - 4);
-    ctx.lineTo(-18 - thrustLen, offsetY);
-    ctx.lineTo(-17, offsetY + 4);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  drawHull(ctx, space.shipHitFlash > 0);
+  drawHull(ctx, space.shipHitFlash > 0, space.boosting);
 
   // Shield shimmer ring on hit
   if (space.shipHitFlash > 0 && space.shield > 0) {
@@ -374,6 +354,8 @@ function drawRadar(
     }
   }
   for (const rd of space.raiders) plot(rd.x, rd.y, '#ef4444', 2.8);
+  const bh = blackHoleForSpace(space);
+  plot(bh.x, bh.y, '#c084fc', 4);
 
   // Center player arrow
   ctx.fillStyle = '#eef4fc';
@@ -502,6 +484,9 @@ export function renderSpaceScene(p: SpaceRenderParams): void {
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
+
+  // Allied wingmen during War Battles
+  drawAllies(ctx, time);
 
   // Enemy raiders
   for (const r of space.raiders) {

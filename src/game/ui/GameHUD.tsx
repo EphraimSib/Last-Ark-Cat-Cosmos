@@ -2,8 +2,11 @@ import {
   BookOpen,
   Cat,
   Compass,
+  DoorOpen,
   Grid,
+  Heart,
   Radio,
+  Rocket,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -16,6 +19,8 @@ interface GameHUDProps {
   onToggleFps: () => void;
   onToggleDrawer: () => void;
   onToggleSpace: () => void;
+  onExitToPlanet: () => void;
+  onStartTakeoff: () => void;
 }
 
 function colorForRatio(ratio: number): string {
@@ -31,7 +36,15 @@ export function GameHUD({
   onToggleFps,
   onToggleDrawer,
   onToggleSpace,
+  onExitToPlanet,
+  onStartTakeoff,
 }: GameHUDProps) {
+  const isCinematic = snap.mode === 'LANDING' || snap.mode === 'TAKEOFF';
+  const showBridgeExit =
+    snap.mode === 'SHIP' &&
+    snap.currentRoomId === 'bridge' &&
+    snap.landedOnPlanet &&
+    !snap.activeModal;
   const o2Ratio = snap.oxygen / Math.max(1, snap.maxOxygen);
   const hullRatio = snap.hull / Math.max(1, snap.maxHull);
   const fuelRatio = snap.fuel / Math.max(1, snap.maxFuel);
@@ -89,7 +102,13 @@ export function GameHUD({
             </>
           )}
           <div className="flex items-center gap-1 whitespace-nowrap">
-            <span className="text-[#8fa9d1]">Hull</span>
+            <Heart
+              className={`h-3.5 w-3.5 shrink-0 ${
+                hullRatio > 0.3 ? 'text-[#f43f5e]' : 'text-[#ef4444]'
+              }`}
+              fill="currentColor"
+              aria-label="Life / Hull"
+            />
             <span className={`font-semibold ${colorForRatio(hullRatio)}`}>
               {snap.hull}%
             </span>
@@ -129,18 +148,39 @@ export function GameHUD({
         </div>
 
         {/* Utility action buttons */}
+        {!isCinematic && (
         <div className="flex items-center gap-1.5">
           {snap.mode !== 'PLANET' && (
             <button
-              onClick={onToggleSpace}
-              title={snap.mode === 'SPACE' ? 'Enter Ship Interior (F)' : 'Launch Space Flight (F)'}
+              onClick={() => {
+                if (snap.mode === 'SHIP' && snap.landedOnPlanet) onStartTakeoff();
+                else onToggleSpace();
+              }}
+              title={
+                snap.mode === 'SPACE'
+                  ? 'Enter Ship Interior (F)'
+                  : snap.landedOnPlanet
+                  ? 'Vertical Takeoff to Space (F)'
+                  : 'Launch Space Flight (F)'
+              }
               className={`cursor-pointer flex h-9 items-center gap-1 rounded border px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 ${
                 snap.mode === 'SPACE'
                   ? 'border-[#34d399] bg-[#34d399]/20 text-[#34d399] hover:bg-[#34d399]/30'
+                  : snap.landedOnPlanet
+                  ? 'border-[#f5a623] bg-[#f5a623]/20 text-[#fcd34d] hover:bg-[#f5a623]/30'
                   : 'border-[#60a5fa] bg-[#163059] text-[#eef4fc] hover:bg-[#1e4075]'
               }`}
             >
-              <span>{snap.mode === 'SPACE' ? 'Interior' : 'Fly Space'}</span>
+              {snap.mode === 'SHIP' && snap.landedOnPlanet && (
+                <Rocket className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {snap.mode === 'SPACE'
+                  ? 'Interior'
+                  : snap.landedOnPlanet
+                  ? 'Take Off'
+                  : 'Fly Space'}
+              </span>
             </button>
           )}
           <button
@@ -211,16 +251,55 @@ export function GameHUD({
             {snap.showFps ? `${snap.fps} FPS` : 'FPS'}
           </button>
         </div>
+        )}
       </div>
 
       {/* Subtle toast feedback */}
-      {snap.toast && (
+      {snap.toast && !isCinematic && (
         <div className="pointer-events-none mx-auto mt-2 max-w-md rounded border border-[#3b5d99] bg-[#08101f]/92 px-3.5 py-2 text-center text-xs font-medium text-[#eef4fc] shadow-lg">
           {snap.toast}
         </div>
       )}
 
+      {/* Bridge Surface EXIT (red button) & TAKE OFF — strictly only when landed on a planet */}
+      {showBridgeExit && (
+        <div className="pointer-events-auto mx-auto mb-auto mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            onClick={onExitToPlanet}
+            className="cursor-pointer flex items-center gap-2 rounded-lg border-2 border-[#fca5a5] bg-[#dc2626] px-5 py-2.5 text-sm font-extrabold tracking-wide text-white shadow-[0_0_24px_rgba(220,38,38,0.55)] transition-transform hover:bg-[#b91c1c] active:scale-95"
+          >
+            <DoorOpen className="h-4 w-4" />
+            <span>EXIT</span>
+          </button>
+          <button
+            onClick={onStartTakeoff}
+            className="cursor-pointer flex items-center gap-2 rounded-lg border-2 border-[#fcd34d] bg-[#163059]/95 px-4 py-2.5 text-xs font-bold tracking-wide text-[#fef08a] shadow-lg transition-transform hover:bg-[#1e4075] active:scale-95"
+          >
+            <Rocket className="h-4 w-4" />
+            <span>Take Off</span>
+          </button>
+        </div>
+      )}
+
+      {/* Minimal cinematic status banner during automatic landing / vertical takeoff */}
+      {isCinematic && (
+        <div className="pointer-events-none mx-auto mb-6 mt-auto flex flex-col items-center gap-2 rounded-lg border border-[#3b5d99]/80 bg-[#08101f]/88 px-6 py-3 shadow-2xl">
+          <span className="font-mono text-xs font-bold tracking-[0.2em] text-[#fcd34d]">
+            {snap.mode === 'LANDING'
+              ? `AUTO LANDING · ${snap.currentPlanet.name.toUpperCase()}`
+              : `VERTICAL TAKEOFF · ${snap.currentPlanet.name.toUpperCase()}`}
+          </span>
+          <div className="h-1.5 w-48 overflow-hidden rounded-full bg-[#1b2b4a]">
+            <div
+              className="h-full bg-[#34d399] transition-[width] duration-75"
+              style={{ width: `${Math.round(snap.transitionProgress * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Bottom resource strip (subtle, unobstructed) */}
+      {!isCinematic && (
       <div className="flex items-end justify-center pb-2 safe-bottom">
         <div className="hidden sm:flex items-center gap-3 rounded border border-[#254173]/80 bg-[#08101f]/88 px-3 py-1 font-mono text-[11px] text-[#c9d7ee] tabular-nums">
           <span>
@@ -244,10 +323,13 @@ export function GameHUD({
               ? `${snap.currentPlanet.name} (${snap.currentPlanet.biome})`
               : snap.mode === 'SPACE'
               ? `Sector ${snap.currentPlanet.sector} · Mined ${snap.spaceMined} · Raiders ${snap.spaceKills}`
+              : snap.landedOnPlanet
+              ? `Landed: ${snap.currentPlanet.name}`
               : `Orbit: ${snap.currentPlanet.name}`}
           </span>
         </div>
       </div>
+      )}
     </div>
   );
 }

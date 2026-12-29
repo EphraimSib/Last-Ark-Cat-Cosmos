@@ -1,0 +1,18 @@
+{
+  "name": "Last Ark: Cat & Cosmos",
+  "short_name": "Last Ark",
+  "description": "Pilot the modular starship Ark-7 with your companion cat Mochi across three procedural sectors.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#08101f",
+  "theme_color": "#0b1528",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
